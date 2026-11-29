@@ -13,6 +13,8 @@ on:
       - 'homepage-redesign.css'
       - 'script.js'
       - 'ui.js'
+      - 'styles/**'
+      - 'admin/**'
       - '.github/workflows/pr-build.yml'
   workflow_dispatch:
 
@@ -102,3 +104,11 @@ jobs:
           grep -Fq 'href="../site-quality-fix.css?v=5"' ta/index.html
           grep -Fq 'id="mainNav"' index.html
           grep -Fq 'id="mainNav"' ta/index.html
+      - name: Validate admin workspace assets
+        run: |
+          test -s admin/index.html
+          test -s admin/admin.css
+          test -s admin/admin.js
+          node --check admin/admin.js
+          grep -Fq 'Local workspace only.' admin/index.html
+          grep -Fq 'localStorage' admin/admin.js
