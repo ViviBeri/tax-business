@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#35101f">
+  <meta name="robots" content="noindex,nofollow">
+  <title>KVB Workspace | KVB ENTERPRISES</title>
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="../index.html"><span class="brand-mark">K</span><span><b>KVB</b> ENTERPRISES<small>BUSINESS WORKSPACE</small></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Workspace navigation">
+        <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+        <button class="nav-item" data-view="leads"><span>◎</span> Enquiries <span class="nav-count" id="navLeadCount">0</span></button>
+        <button class="nav-item" data-view="services"><span>▤</span> Services</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-label">QUICK ACCESS</div>
+        <a class="side-link" href="../index.html" target="_blank" rel="noopener">↗ View public website</a>
+        <a class="side-link" href="https://wa.me/919003633696" target="_blank" rel="noopener">↗ Open WhatsApp</a>
+        <div class="profile"><span class="avatar">V</span><span><b>KVB ENTERPRISES</b><small>Puducherry, India</small></span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+        <div><div class="eyebrow">KVB ENTERPRISES / WORKSPACE</div><h1 id="pageTitle">Overview</h1></div>
+        <div class="top-actions"><span class="today" id="todayLabel"></span><button class="button primary" id="addLeadTop">＋ Add enquiry</button></div>
+      </header>
+
+      <div class="local-warning" role="note"><b>Local workspace only.</b> Enquiries are stored in this browser on this device. There is no secure login, cloud sync or backup. Do not enter Aadhaar, PAN, bank details, passwords or other sensitive documents.</div>
+
+      <section class="view active" id="view-overview">
+        <div class="welcome"><div><span class="eyebrow light">YOUR BUSINESS AT A GLANCE</span><h2>Good work starts with a clear view.</h2><p>Keep track of incoming enquiries and the next follow-up.</p></div><div class="welcome-art" aria-hidden="true">KVB<span>✦</span></div></div>
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-label">Total enquiries</span><strong id="statTotal">0</strong><small>Saved in this browser</small><span class="stat-icon">◎</span></article>
+          <article class="stat-card"><span class="stat-label">New enquiries</span><strong id="statNew">0</strong><small>Awaiting first response</small><span class="stat-icon">✳</span></article>
+          <article class="stat-card"><span class="stat-label">In progress</span><strong id="statProgress">0</strong><small>Being handled</small><span class="stat-icon">↗</span></article>
+          <article class="stat-card"><span class="stat-label">Completed</span><strong id="statDone">0</strong><small>Marked as completed</small><span class="stat-icon">✓</span></article>
+        </div>
+        <div class="content-grid">
+          <section class="panel"><div class="panel-head"><div><span class="eyebrow">FOLLOW-UP PIPELINE</span><h3>Enquiry status</h3></div><button class="text-button" data-open-view="leads">View all →</button></div><div id="pipeline" class="pipeline"></div></section>
+          <section class="panel"><div class="panel-head"><div><span class="eyebrow">SHORTCUTS</span><h3>Quick actions</h3></div></div><div class="quick-actions"><button id="addLeadQuick"><span>＋</span><b>Add an enquiry</b><small>Record a new customer request</small></button><button id="exportQuick"><span>⇩</span><b>Export records</b><small>Download a CSV backup</small></button><a href="../index.html#services"><span>↗</span><b>Public services</b><small>Review the customer-facing site</small></a></div></section>
+        </div>
+        <section class="panel recent-panel"><div class="panel-head"><div><span class="eyebrow">LATEST ACTIVITY</span><h3>Recent enquiries</h3></div><button class="text-button" data-open-view="leads">Open enquiry list →</button></div><div class="table-wrap"><table><thead><tr><th>CONTACT</th><th>SERVICE</th><th>RECEIVED</th><th>STATUS</th><th></th></tr></thead><tbody id="recentRows"></tbody></table></div><p class="empty-state" id="recentEmpty">No enquiries yet. Add your first enquiry to start using the workspace.</p></section>
+      </section>
+
+      <section class="view" id="view-leads">
+        <div class="section-intro"><div><span class="eyebrow">CUSTOMER RELATIONSHIPS</span><h2>Enquiry tracker</h2><p>Record requests, update progress and keep follow-ups visible.</p></div><button class="button primary" id="addLeadList">＋ Add enquiry</button></div>
+        <section class="panel">
+          <div class="filters"><label class="search-box">⌕ <input id="leadSearch" type="search" placeholder="Search name, phone or service" aria-label="Search enquiries"></label><select id="statusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="New">New</option><option value="Contacted">Contacted</option><option value="In progress">In progress</option><option value="Completed">Completed</option><option value="On hold">On hold</option></select><select id="serviceFilter" aria-label="Filter by service"><option value="all">All services</option><option>GST</option><option>ITR</option><option>FSSAI</option><option>PAN</option><option>MSME / Udyam</option><option>Trademark</option><option>DSC</option><option>Business registration</option><option>Other</option></select><button class="button secondary" id="exportLeads">⇩ Export CSV</button></div>
+          <div class="table-wrap"><table><thead><tr><th>CONTACT</th><th>PHONE</th><th>SERVICE</th><th>DATE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody id="leadRows"></tbody></table></div><p class="empty-state" id="leadEmpty">No matching enquiries. Add a new enquiry or change your filters.</p>
+        </section>
+      </section>
+
+      <section class="view" id="view-services">
+        <div class="section-intro"><div><span class="eyebrow">SERVICE DIRECTORY</span><h2>Services at a glance</h2><p>Quick reference for the services presented on the public website.</p></div><a class="button secondary" href="../index.html#services" target="_blank" rel="noopener">View public site ↗</a></div>
+        <div class="service-grid">
+          <article class="service-card"><span>01</span><h3>GST registration & filing</h3><p>Registration, return filing, amendments and compliance assistance.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20GST%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+          <article class="service-card"><span>02</span><h3>Income Tax / ITR</h3><p>Individual and business return preparation and filing support.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20ITR%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+          <article class="service-card"><span>03</span><h3>FSSAI</h3><p>Food business registration, licence renewal and modification support.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20FSSAI%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+          <article class="service-card"><span>04</span><h3>PAN card services</h3><p>New PAN applications, corrections and update assistance.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20PAN%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+          <article class="service-card"><span>05</span><h3>MSME / Udyam</h3><p>Registration, updates and documentation assistance.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20Udyam%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+          <article class="service-card"><span>06</span><h3>Trademark</h3><p>Trademark search, application filing and registration guidance.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20trademark%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+          <article class="service-card"><span>07</span><h3>Digital signature (DSC)</h3><p>New digital signature applications and renewal assistance.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20DSC%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+          <article class="service-card"><span>08</span><h3>Business registration</h3><p>Business setup guidance and registration documentation support.</p><a href="https://wa.me/919003633696?text=Hello%2C%20I%20need%20business%20registration%20assistance." target="_blank" rel="noopener">Enquiry link ↗</a></article>
+        </div>
+      </section>
+
+      <footer class="footer"><span>© <span id="year"></span> KVB ENTERPRISES</span><span>Independent tax & business compliance assistance · Puducherry</span></footer>
+    </main>
+  </div>
+
+  <dialog class="lead-dialog" id="leadDialog" aria-labelledby="dialogTitle">
+    <form id="leadForm" method="dialog">
+      <div class="dialog-head"><div><span class="eyebrow">ENQUIRY DETAILS</span><h2 id="dialogTitle">Add enquiry</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Close">×</button></div>
+      <input type="hidden" id="leadId">
+      <label>Customer name *<input id="leadName" name="name" maxlength="80" autocomplete="name" required></label>
+      <label>Phone / WhatsApp *<input id="leadPhone" name="phone" type="tel" inputmode="tel" maxlength="18" required></label>
+      <label>Service required<select id="leadService" required><option value="">Choose a service</option><option>GST</option><option>ITR</option><option>FSSAI</option><option>PAN</option><option>MSME / Udyam</option><option>Trademark</option><option>DSC</option><option>Business registration</option><option>Other</option></select></label>
+      <label>Status<select id="leadStatus"><option>New</option><option>Contacted</option><option>In progress</option><option>Completed</option><option>On hold</option></select></label>
+      <label>Follow-up date<input id="leadFollowup" type="date"></label>
+      <label>Notes <textarea id="leadNotes" rows="3" maxlength="500" placeholder="Keep notes general. Do not enter identity, tax or bank details."></textarea></label>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="cancelDialog">Cancel</button><button type="submit" class="button primary">Save enquiry</button></div>
+      <p class="form-message" id="formMessage" role="alert"></p>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
