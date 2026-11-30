@@ -20,3 +20,15 @@ html{scroll-behavior:smooth}body{color:var(--kvb-ink);background:linear-gradient
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--kvb-gold);outline-offset:3px}
 @media(max-width:700px){.hero-card{backdrop-filter:none;-webkit-backdrop-filter:none}.hero{background:linear-gradient(150deg,#351522,#64243d)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Desktop: centre the hero content without changing the mobile layout. */
+@media(min-width:1024px){
+  .hero-grid{align-items:center}
+  .hero-copy{display:flex;flex-direction:column;align-items:center;text-align:center;margin-inline:auto;max-width:760px}
+  .hero-copy h1,.hero-copy .lead,.hero-copy .trust{max-width:100%;text-align:center}
+  .hero-copy .actions{justify-content:center}
+  .hero-copy .eyebrow{margin-inline:auto}
+  .hero-card{width:min(100%,560px);margin-inline:auto}
+  .section-head{text-align:center;margin-inline:auto}
+  .section-head h2,.section-head p{margin-inline:auto}
+}
