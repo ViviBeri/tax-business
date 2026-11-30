@@ -335,6 +335,8 @@ with sync_playwright() as playwright:
                 failures.append(f"{label}: expected 5 admin navigation items, found {metrics['navItems']}")
             page.screenshot(path=str(OUTPUT / f"admin-{name}.png"), full_page=True)
 
+            if name == "mobile":
+                page.get_by_role("button", name="Toggle navigation").click()
             page.get_by_role("button", name="Enquiries").click()
             page.get_by_role("button", name="Add enquiry").click()
             page.locator('#leadForm [name="name"]').fill("Test Demo Bakery")
