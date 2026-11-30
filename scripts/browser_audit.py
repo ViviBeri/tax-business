@@ -336,8 +336,6 @@ with sync_playwright() as playwright:
             page.screenshot(path=str(OUTPUT / f"admin-{name}.png"), full_page=True)
 
             if name == "mobile":
-                page.get_by_role("button", name="Toggle navigation").click()
-            if name == "mobile":
                 sidebar = page.locator("#sidebar")
                 if not sidebar.evaluate("(element) => element.inert"):
                     failures.append(f"{label}: closed mobile sidebar remains focusable")
