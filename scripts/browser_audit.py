@@ -347,12 +347,25 @@ with sync_playwright() as playwright:
                 failures.append(f"{label}: navigation heading contains decorative content")
             if name == "mobile":
                 page.wait_for_timeout(50)
-                if page.locator("#menuToggle").evaluate("(element) => document.activeElement !== element"):
-                    failures.append(f"{label}: focus did not return to the visible menu button after navigation")
+                if page.locator("#pageTitle").evaluate("(element) => document.activeElement !== element"):
+                    failures.append(f"{label}: focus did not move to the visible page heading after navigation")
             page.get_by_role("button", name="Add enquiry").click()
+            if page.locator("#leadDialog").get_attribute("aria-labelledby") != "leadDialogTitle":
+                failures.append(f"{label}: enquiry dialog has no accessible name")
+            page.keyboard.press("Escape")
+            if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: Escape did not dismiss the enquiry dialog")
+            page.get_by_role("button", name="Add enquiry").click()
+            page.locator('#leadForm [name="name"]').fill("   ")
+            page.locator('#leadForm [name="service"]').select_option(label="FSSAI")
+            page.get_by_role("button", name="Save sample").click()
+            if not page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: whitespace-only name incorrectly saved")
+            if not page.locator('#leadForm [name="name"]').evaluate("(element) => element.validationMessage"):
+                failures.append(f"{label}: whitespace-only name did not report a validation error")
             page.get_by_role("button", name="Cancel").click()
             if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
-                failures.append(f"{label}: Cancel did not dismiss an empty enquiry form")
+                failures.append(f"{label}: Cancel did not dismiss an invalid enquiry form")
             page.get_by_role("button", name="Add enquiry").click()
             page.get_by_role("button", name="Close").click()
             if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
