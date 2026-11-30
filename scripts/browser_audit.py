@@ -337,7 +337,24 @@ with sync_playwright() as playwright:
 
             if name == "mobile":
                 page.get_by_role("button", name="Toggle navigation").click()
+            if name == "mobile":
+                sidebar = page.locator("#sidebar")
+                if not sidebar.evaluate("(element) => element.inert"):
+                    failures.append(f"{label}: closed mobile sidebar remains focusable")
+                page.get_by_role("button", name="Toggle navigation").click()
+                if sidebar.evaluate("(element) => element.inert"):
+                    failures.append(f"{label}: opened mobile sidebar is still inert")
             page.get_by_role("button", name="Enquiries").click()
+            if page.locator("#pageTitle").inner_text() != "Enquiries":
+                failures.append(f"{label}: navigation heading contains decorative content")
+            page.get_by_role("button", name="Add enquiry").click()
+            page.get_by_role("button", name="Cancel").click()
+            if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: Cancel did not dismiss an empty enquiry form")
+            page.get_by_role("button", name="Add enquiry").click()
+            page.get_by_role("button", name="Close").click()
+            if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: Close did not dismiss an empty enquiry form")
             page.get_by_role("button", name="Add enquiry").click()
             page.locator('#leadForm [name="name"]').fill("Test Demo Bakery")
             page.locator('#leadForm [name="service"]').select_option(label="FSSAI")
@@ -350,8 +367,14 @@ with sync_playwright() as playwright:
             if page.locator("#allRows tr").count() != 1:
                 failures.append(f"{label}: enquiry search did not return exactly one match")
             page.locator("#allRows [data-status-id]").select_option(label="Completed")
-            if "Completed" not in page.locator("#allRows").inner_text():
-                failures.append(f"{label}: status update was not rendered")
+            status_badge = page.locator("#allRows tr").filter(has_text="Test Demo Bakery").locator(".status")
+            if status_badge.inner_text() != "Completed":
+                failures.append(f"{label}: rendered status badge did not update to Completed")
+            if name == "mobile":
+                if not page.locator("#sidebar").evaluate("(element) => element.inert"):
+                    failures.append(f"{label}: sidebar remained focusable after navigation")
+                if page.locator("#menuToggle").evaluate("(element) => document.activeElement !== element"):
+                    failures.append(f"{label}: focus did not return to the visible menu button")
             print(f"{label}: responsive layout and enquiry interactions checked")
         except Exception as error:
             failures.append(f"{label}: admin interaction failed: {error}")
