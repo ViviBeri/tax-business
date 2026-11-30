@@ -299,6 +299,63 @@ with sync_playwright() as playwright:
             failures.append(f"{label}: interaction failed: {error}")
         finally:
             page.close()
+    # Exercise the separate admin prototype at desktop and mobile sizes.
+    for name, width, height in [("desktop", 1440, 900), ("mobile", 390, 844)]:
+        label = f"admin-{name}"
+        page = browser.new_page(
+            viewport={"width": width, "height": height},
+            device_scale_factor=1,
+            is_mobile=name == "mobile",
+            has_touch=name == "mobile",
+        )
+        page.on("pageerror", lambda error, view=label: failures.append(f"{view}: page error: {error}"))
+        try:
+            response = page.goto(
+                f"{BASE_URL.rstrip('/')}/admin/",
+                wait_until="domcontentloaded",
+                timeout=30000,
+            )
+            if response is None or response.status >= 400:
+                failures.append(f"{label}: admin page did not load")
+                continue
+            metrics = page.evaluate("""() => ({
+                title: document.title,
+                width: document.documentElement.clientWidth,
+                scrollWidth: document.documentElement.scrollWidth,
+                warning: document.querySelector(".notice")?.innerText || "",
+                navItems: document.querySelectorAll(".nav-item").length
+            })""")
+            if not metrics["title"].strip():
+                failures.append(f"{label}: missing document title")
+            if metrics["scrollWidth"] > metrics["width"] + 2:
+                failures.append(f"{label}: horizontal overflow ({metrics['scrollWidth']} > {metrics['width']})")
+            if "Prototype only" not in metrics["warning"]:
+                failures.append(f"{label}: prototype security warning is missing")
+            if metrics["navItems"] != 5:
+                failures.append(f"{label}: expected 5 admin navigation items, found {metrics['navItems']}")
+            page.screenshot(path=str(OUTPUT / f"admin-{name}.png"), full_page=True)
+
+            page.get_by_role("button", name="Enquiries").click()
+            page.get_by_role("button", name="Add enquiry").click()
+            page.locator('#leadForm [name="name"]').fill("Test Demo Bakery")
+            page.locator('#leadForm [name="service"]').select_option(label="FSSAI")
+            page.locator('#leadForm [name="status"]').select_option(label="New")
+            page.get_by_role("button", name="Save sample").click()
+            page.wait_for_timeout(100)
+            if page.locator("#allRows").inner_text().find("Test Demo Bakery") < 0:
+                failures.append(f"{label}: newly added sample enquiry is not displayed")
+            page.locator("#searchInput").fill("Test Demo Bakery")
+            if page.locator("#allRows tr").count() != 1:
+                failures.append(f"{label}: enquiry search did not return exactly one match")
+            page.locator("#allRows [data-status-id]").select_option(label="Completed")
+            if "Completed" not in page.locator("#allRows").inner_text():
+                failures.append(f"{label}: status update was not rendered")
+            print(f"{label}: responsive layout and enquiry interactions checked")
+        except Exception as error:
+            failures.append(f"{label}: admin interaction failed: {error}")
+        finally:
+            page.close()
+
     browser.close()
 
 if failures:
