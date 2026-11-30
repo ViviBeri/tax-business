@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 from playwright.sync_api import sync_playwright
 
 BASE_URL = os.environ.get("KVB_AUDIT_URL", "https://viviberi.github.io/tax-business/")
-EXPECT_PREMIUM_STYLESHEET = "KVB_AUDIT_URL" in os.environ
+EXPECT_CLARET_STYLESHEET = "KVB_AUDIT_URL" in os.environ
 OUTPUT = Path("browser-audit")
 OUTPUT.mkdir(exist_ok=True)
 
@@ -56,8 +56,8 @@ with sync_playwright() as playwright:
                 height: document.documentElement.scrollHeight,
                 hero: Boolean(document.querySelector('.hero h1')),
                 services: document.querySelectorAll('#services .tile').length,
-                premiumStylesheet: [...document.styleSheets].some(sheet =>
-                    sheet.href && sheet.href.includes('kvb-premium-pass.css')
+                claretStylesheet: [...document.styleSheets].some(sheet =>
+                    sheet.href && sheet.href.includes('kvb-claret.css')
                 )
             })""")
             print(f"{label}: initial metrics {metrics}")
@@ -69,8 +69,8 @@ with sync_playwright() as playwright:
                 failures.append(f"{label}: hero heading is missing")
             if metrics["services"] < 8:
                 failures.append(f"{label}: expected at least 8 service tiles, found {metrics['services']}")
-            if EXPECT_PREMIUM_STYLESHEET and not metrics["premiumStylesheet"]:
-                failures.append(f"{label}: premium stylesheet was not loaded")
+            if EXPECT_CLARET_STYLESHEET and not metrics["claretStylesheet"]:
+                failures.append(f"{label}: Claret stylesheet was not loaded")
 
             # Exercise each reveal target in sequence. Waiting between scrolls
             # gives IntersectionObserver a frame to reveal intermediate cards,
