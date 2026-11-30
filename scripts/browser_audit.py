@@ -371,6 +371,7 @@ with sync_playwright() as playwright:
             if name == "mobile":
                 if not page.locator("#sidebar").evaluate("(element) => element.inert"):
                     failures.append(f"{label}: sidebar remained focusable after navigation")
+                page.wait_for_timeout(50)
                 if page.locator("#menuToggle").evaluate("(element) => document.activeElement !== element"):
                     failures.append(f"{label}: focus did not return to the visible menu button")
             print(f"{label}: responsive layout and enquiry interactions checked")
