@@ -1,0 +1,163 @@
+name: GitHub Pages deployment
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and guard Pages artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Stage public website into a fresh output directory
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+
+          root = Path.cwd()
+          site = root / "_site"
+          if site.exists():
+              shutil.rmtree(site)
+          site.mkdir()
+
+          root_files = (
+              "index.html",
+              "privacy.html",
+              "terms.html",
+              "robots.txt",
+              "sitemap.xml",
+              "sitemap.txt",
+              "style.css",
+              "theme.css",
+              "design-system.css",
+              "homepage-redesign.css",
+              "site-quality-fix.css",
+              "script.js",
+          )
+          public_dirs = (
+              "assets",
+              "locations",
+              "services",
+              "ta",
+              "tools",
+              "who-we-help",
+          )
+          for name in root_files:
+              source = root / name
+              if source.is_file():
+                  shutil.copy2(source, site / name)
+
+          for name in public_dirs:
+              source = root / name
+              if not source.is_dir():
+                  continue
+              destination = site / name
+              shutil.copytree(
+                  source,
+                  destination,
+                  ignore=shutil.ignore_patterns(
+                      "node_modules", "*.map", ".git*", "__pycache__",
+                      "*.pyc", "*.md", "*.json", "*.yml", "*.yaml",
+                      "*.toml", "*.lock", "*.sh",
+                  ),
+              )
+
+          # Only browser runtime scripts are published; audit/build tooling stays in source.
+          runtime_scripts = (
+              "scroll-craft.js",
+              "scroll.js",
+              "multiscroll.js",
+              "three-hero.js",
+          )
+          scripts = site / "scripts"
+          scripts.mkdir()
+          for name in runtime_scripts:
+              source = root / "scripts" / name
+              if source.is_file():
+                  shutil.copy2(source, scripts / name)
+
+          styles = root / "styles"
+          if styles.is_dir():
+              shutil.copytree(
+                  styles,
+                  site / "styles",
+                  ignore=shutil.ignore_patterns(
+                      "*.map", "*.md", "*.json", "*.yml", "*.yaml",
+                      "*.toml", "*.lock", "*.sh", "__pycache__",
+                  ),
+              )
+          PY
+
+      - name: Generate pages into the staged output directory
+        run: python3 _builder/build.py _site
+
+      - name: Guard the exact Pages artifact directory
+        run: |
+          set -euo pipefail
+          test -s _site/index.html
+          test -s _site/ta/index.html
+
+          if find _site -type d \( -name admin -o -name node_modules -o -name .git \) -print -quit | grep -q .; then
+            echo "::error::Forbidden directory found in Pages artifact"
+            exit 1
+          fi
+
+          if find _site \( -path '*/admin/*' -o -name admin.html -o -name '*.map' -o -name '*.pyc' \) -print -quit | grep -q .; then
+            echo "::error::Forbidden file found in Pages artifact"
+            exit 1
+          fi
+
+          if find _site -type f \( -name '*.yml' -o -name '*.yaml' -o -name '*.toml' -o -name '*.lock' -o -name '*.sh' \) -print -quit | grep -q .; then
+            echo "::error::Build/configuration file found in Pages artifact"
+            exit 1
+          fi
+
+          if find _site -type f | grep -E '(^|/)\.git' | grep -q .; then
+            echo "::error::Git metadata found in Pages artifact"
+            exit 1
+          fi
+
+          echo "Pages artifact guard passed."
+          echo "Artifact file count: $(find _site -type f | wc -l)"
+
+      - name: Upload the guarded Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy Pages from main
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the guarded artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
