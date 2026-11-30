@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 from playwright.sync_api import sync_playwright
 
 BASE_URL = os.environ.get("KVB_AUDIT_URL", "https://viviberi.github.io/tax-business/")
-EXPECT_PREMIUM_STYLESHEET = "KVB_AUDIT_URL" in os.environ
+EXPECT_CLARET_STYLESHEET = "KVB_AUDIT_URL" in os.environ
 OUTPUT = Path("browser-audit")
 OUTPUT.mkdir(exist_ok=True)
 
@@ -56,8 +56,8 @@ with sync_playwright() as playwright:
                 height: document.documentElement.scrollHeight,
                 hero: Boolean(document.querySelector('.hero h1')),
                 services: document.querySelectorAll('#services .tile').length,
-                premiumStylesheet: [...document.styleSheets].some(sheet =>
-                    sheet.href && sheet.href.includes('kvb-premium-pass.css')
+                claretStylesheet: [...document.styleSheets].some(sheet =>
+                    sheet.href && sheet.href.includes('kvb-claret.css')
                 )
             })""")
             print(f"{label}: initial metrics {metrics}")
@@ -69,8 +69,8 @@ with sync_playwright() as playwright:
                 failures.append(f"{label}: hero heading is missing")
             if metrics["services"] < 8:
                 failures.append(f"{label}: expected at least 8 service tiles, found {metrics['services']}")
-            if EXPECT_PREMIUM_STYLESHEET and not metrics["premiumStylesheet"]:
-                failures.append(f"{label}: premium stylesheet was not loaded")
+            if EXPECT_CLARET_STYLESHEET and not metrics["claretStylesheet"]:
+                failures.append(f"{label}: Claret stylesheet was not loaded")
 
             # Exercise each reveal target in sequence. Waiting between scrolls
             # gives IntersectionObserver a frame to reveal intermediate cards,
@@ -299,6 +299,102 @@ with sync_playwright() as playwright:
             failures.append(f"{label}: interaction failed: {error}")
         finally:
             page.close()
+    # Exercise the separate admin prototype at desktop and mobile sizes.
+    for name, width, height in [("desktop", 1440, 900), ("mobile", 390, 844)]:
+        label = f"admin-{name}"
+        page = browser.new_page(
+            viewport={"width": width, "height": height},
+            device_scale_factor=1,
+            is_mobile=name == "mobile",
+            has_touch=name == "mobile",
+        )
+        page.on("pageerror", lambda error, view=label: failures.append(f"{view}: page error: {error}"))
+        try:
+            response = page.goto(
+                f"{BASE_URL.rstrip('/')}/admin/",
+                wait_until="domcontentloaded",
+                timeout=30000,
+            )
+            if response is None or response.status >= 400:
+                failures.append(f"{label}: admin page did not load")
+                continue
+            metrics = page.evaluate("""() => ({
+                title: document.title,
+                width: document.documentElement.clientWidth,
+                scrollWidth: document.documentElement.scrollWidth,
+                warning: document.querySelector(".notice")?.innerText || "",
+                navItems: document.querySelectorAll(".nav-item").length
+            })""")
+            if not metrics["title"].strip():
+                failures.append(f"{label}: missing document title")
+            if metrics["scrollWidth"] > metrics["width"] + 2:
+                failures.append(f"{label}: horizontal overflow ({metrics['scrollWidth']} > {metrics['width']})")
+            if "Prototype only" not in metrics["warning"]:
+                failures.append(f"{label}: prototype security warning is missing")
+            if metrics["navItems"] != 5:
+                failures.append(f"{label}: expected 5 admin navigation items, found {metrics['navItems']}")
+            page.screenshot(path=str(OUTPUT / f"admin-{name}.png"), full_page=True)
+
+            if name == "mobile":
+                sidebar = page.locator("#sidebar")
+                if not sidebar.evaluate("(element) => element.inert"):
+                    failures.append(f"{label}: closed mobile sidebar remains focusable")
+                page.get_by_role("button", name="Toggle navigation").click()
+                if sidebar.evaluate("(element) => element.inert"):
+                    failures.append(f"{label}: opened mobile sidebar is still inert")
+            page.get_by_role("button", name="Enquiries").click()
+            if page.locator("#pageTitle").inner_text() != "Enquiries":
+                failures.append(f"{label}: navigation heading contains decorative content")
+            if name == "mobile":
+                page.wait_for_timeout(50)
+                if page.locator("#pageTitle").evaluate("(element) => document.activeElement !== element"):
+                    failures.append(f"{label}: focus did not move to the visible page heading after navigation")
+            page.get_by_role("button", name="Add enquiry").click()
+            if page.locator("#leadDialog").get_attribute("aria-labelledby") != "leadDialogTitle":
+                failures.append(f"{label}: enquiry dialog has no accessible name")
+            page.keyboard.press("Escape")
+            if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: Escape did not dismiss the enquiry dialog")
+            page.get_by_role("button", name="Add enquiry").click()
+            page.locator('#leadForm [name="name"]').fill("   ")
+            page.locator('#leadForm [name="service"]').select_option(label="FSSAI")
+            page.get_by_role("button", name="Save sample").click()
+            if not page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: whitespace-only name incorrectly saved")
+            if not page.locator('#leadForm [name="name"]').evaluate("(element) => element.validationMessage"):
+                failures.append(f"{label}: whitespace-only name did not report a validation error")
+            page.get_by_role("button", name="Cancel").click()
+            if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: Cancel did not dismiss an invalid enquiry form")
+            page.get_by_role("button", name="Add enquiry").click()
+            page.get_by_role("button", name="Close").click()
+            if page.locator("#leadDialog").evaluate("(dialog) => dialog.open"):
+                failures.append(f"{label}: Close did not dismiss an empty enquiry form")
+            page.get_by_role("button", name="Add enquiry").click()
+            page.locator('#leadForm [name="name"]').fill("Test Demo Bakery")
+            page.locator('#leadForm [name="service"]').select_option(label="FSSAI")
+            page.locator('#leadForm [name="status"]').select_option(label="New")
+            page.get_by_role("button", name="Save sample").click()
+            page.wait_for_timeout(100)
+            if page.locator("#allRows").inner_text().find("Test Demo Bakery") < 0:
+                failures.append(f"{label}: newly added sample enquiry is not displayed")
+            page.locator("#searchInput").fill("Test Demo Bakery")
+            if page.locator("#allRows tr").count() != 1:
+                failures.append(f"{label}: enquiry search did not return exactly one match")
+            page.locator("#allRows [data-status-id]").select_option(label="Completed")
+            status_badge = page.locator("#allRows tr").filter(has_text="Test Demo Bakery").locator(".status")
+            if status_badge.inner_text() != "Completed":
+                failures.append(f"{label}: rendered status badge did not update to Completed")
+            if name == "mobile":
+                if not page.locator("#sidebar").evaluate("(element) => element.inert"):
+                    failures.append(f"{label}: sidebar remained focusable after navigation")
+                page.wait_for_timeout(50)
+            print(f"{label}: responsive layout and enquiry interactions checked")
+        except Exception as error:
+            failures.append(f"{label}: admin interaction failed: {error}")
+        finally:
+            page.close()
+
     browser.close()
 
 if failures:

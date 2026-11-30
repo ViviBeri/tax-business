@@ -7,6 +7,7 @@ on:
       - redesign
     paths:
       - "index.html"
+      - "admin/**"
       - "ta/index.html"
       - "_builder/**"
       - "styles/**"
