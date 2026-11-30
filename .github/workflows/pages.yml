@@ -161,3 +161,42 @@ jobs:
       - name: Deploy the guarded artifact
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify Live URLs (Post-Deploy)
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          check_url() {
+            local url="$1"
+            local expected="$2"
+            local max_retries=12
+            local count=0
+            local code="000"
+
+            while [ "$count" -lt "$max_retries" ]; do
+              # Follow redirects and inspect the final HTTP status, not the response body.
+              code="$(curl -sS -L --connect-timeout 10 --max-time 20 -o /dev/null -w "%{http_code}" "$url" || true)"
+              code="${code:-000}"
+
+              if [ "$code" = "$expected" ]; then
+                echo "$url returned $code (expected $expected)"
+                return 0
+              fi
+
+              count=$((count + 1))
+              if [ "$count" -lt "$max_retries" ]; then
+                echo "$url returned $code (expected $expected); retrying in 5s ($count/$max_retries)"
+                sleep 5
+              fi
+            done
+
+            echo "::error::Live URL verification failed: $url returned $code; expected $expected"
+            return 1
+          }
+
+          check_url "https://viviberi.github.io/tax-business/" 200
+          check_url "https://viviberi.github.io/tax-business/admin/" 404
+          check_url "https://viviberi.github.io/tax-business/admin/index.html" 404
+
+          echo "Live Pages URL verification passed."
