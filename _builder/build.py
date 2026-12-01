@@ -597,6 +597,44 @@ def L(s):
         return m.get(s, s)
     return s
 
+def apply_theme_to_existing_pages():
+    """Add theme assets and controls to hand-authored pages not emitted by this builder."""
+    for path in glob.glob(os.path.join(O, "**", "*.html"), recursive=True):
+        with open(path, encoding="utf-8") as source:
+            page = source.read()
+        relative_dir = os.path.relpath(os.path.dirname(path), O)
+        depth = 0 if relative_dir == "." else len(relative_dir.split(os.sep))
+        prefix = "../" * depth
+        if "styles/theme-preview.css" not in page:
+            page = page.replace(
+                "</head>",
+                f'<link rel="stylesheet" href="{prefix}styles/theme-preview.css?v=1"></head>',
+                1,
+            )
+        if "scripts/theme-switcher.js" not in page:
+            page = page.replace(
+                "</body>",
+                f'<script src="{prefix}scripts/theme-switcher.js?v=1" defer></script></body>',
+                1,
+            )
+        if "data-theme-select" not in page and 'class="nav-right"' in page:
+            controls = (
+                f'<a class="theme-preview-link" href="{prefix}theme-preview.html">Preview themes</a>'
+                '<div class="theme-controls"><label for="kvbThemeSelect">Theme</label>'
+                '<select id="kvbThemeSelect" data-theme-select aria-label="Choose site theme">'
+                '<option value="seedling">Seedling</option>'
+                '<option value="winter-white">Winter White</option>'
+                '<option value="trusted-green">Trusted Green</option></select></div>'
+            )
+            menu_button = '<button class="menu"'
+            if menu_button in page:
+                page = page.replace(menu_button, controls + menu_button, 1)
+            else:
+                page = page.replace("</nav>", "</nav>" + controls, 1)
+        with open(path, "w", encoding="utf-8") as output:
+            output.write(page)
+
+
 def main():
     """Generate every page and both sitemap files into the output directory."""
     global LANG
@@ -619,6 +657,7 @@ def main():
     w("theme-preview.html", theme_preview())
     w("sitemap.xml", sitemap())
     w("sitemap.txt", "\n".join(f"{S}/{u}" for u, _ in sitemap_urls()) + "\n")
+    apply_theme_to_existing_pages()
 
 if __name__ == "__main__":
     main()
