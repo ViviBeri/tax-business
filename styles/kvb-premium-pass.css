@@ -1386,7 +1386,7 @@ body { background-image: none; }
 
 /* Final palette enforcement — override legacy page-specific and high-specificity themes. */
 :root {
-  color-scheme: dark !important;
+
   --kvb-stealth: #0b0d0e;
   --kvb-stealth-raised: #141719;
   --kvb-titanium: #aeb4ba;
