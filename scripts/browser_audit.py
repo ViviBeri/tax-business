@@ -61,6 +61,38 @@ with sync_playwright() as playwright:
                 )
             })""")
             print(f"{label}: initial metrics {metrics}")
+
+            # Verify theme selection, persistence, preview-card interaction and route continuity.
+            theme_select = page.locator("[data-theme-select]")
+            if theme_select.count() != 1:
+                failures.append(f"{label}: theme selector is missing or duplicated")
+            else:
+                theme_select.select_option("winter-white")
+                selected = page.evaluate("""() => ({
+                    theme: document.documentElement.getAttribute("data-theme"),
+                    saved: localStorage.getItem("kvb-site-theme")
+                })""")
+                if selected != {"theme": "winter-white", "saved": "winter-white"}:
+                    failures.append(f"{label}: Winter White selection did not persist: {selected}")
+                page.goto(f"{BASE_URL.rstrip('/')}/theme-preview.html", wait_until="domcontentloaded", timeout=30000)
+                if page.locator('[data-apply-theme="trusted-green"]').count() != 1:
+                    failures.append(f"{label}: Trusted Green preview action is missing")
+                else:
+                    page.locator('[data-apply-theme="trusted-green"]').click()
+                    preview_state = page.evaluate("""() => ({
+                        theme: document.documentElement.getAttribute("data-theme"),
+                        saved: localStorage.getItem("kvb-site-theme"),
+                        pressed: document.querySelector('[data-apply-theme="trusted-green"]')?.getAttribute("aria-pressed")
+                    })""")
+                    if preview_state != {"theme": "trusted-green", "saved": "trusted-green", "pressed": "true"}:
+                        failures.append(f"{label}: preview card did not apply and persist Trusted Green: {preview_state}")
+                page.goto(f"{BASE_URL.rstrip('/')}/{route}", wait_until="domcontentloaded", timeout=30000)
+                persisted = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+                if persisted != "trusted-green":
+                    failures.append(f"{label}: selected theme did not persist across routes: {persisted}")
+                page.locator("[data-theme-select]").select_option("seedling")
+                if page.evaluate("() => document.documentElement.getAttribute('data-theme')") != "seedling":
+                    failures.append(f"{label}: selector could not restore the Seedling default")
             if not metrics["title"].strip():
                 failures.append(f"{label}: missing document title")
             if metrics["scrollWidth"] > metrics["width"] + 2:
@@ -140,7 +172,15 @@ with sync_playwright() as playwright:
     # reveal/image checks above remain focused on the two homepages.
     sitemap = ElementTree.parse("sitemap.xml").getroot()
     namespace = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    urls = [node.text for node in sitemap.findall("sm:url/sm:loc", namespace) if node.text]
+    urls = [
+        node.text.replace(
+            "https://viviberi.github.io/tax-business/",
+            BASE_URL.rstrip("/") + "/",
+            1,
+        )
+        for node in sitemap.findall("sm:url/sm:loc", namespace)
+        if node.text
+    ]
     print(f"Running responsive smoke checks for {len(urls)} sitemap URLs")
     for index, url in enumerate(urls, start=1):
         for name, width, height in [("desktop", 1440, 900), ("mobile", 390, 844)]:
@@ -165,6 +205,19 @@ with sync_playwright() as playwright:
                     })""")
                     if not metrics["title"]:
                         failures.append(f"{label}: missing title at {url}")
+                    theme_state = page.evaluate("""() => ({
+                        selector: document.querySelectorAll("[data-theme-select]").length,
+                        theme: document.documentElement.getAttribute("data-theme"),
+                        stylesheet: [...document.styleSheets].some(sheet =>
+                            sheet.href && sheet.href.includes("styles/theme-preview.css")
+                        )
+                    })""")
+                    if theme_state["selector"] != 1:
+                        failures.append(f"{label}: theme selector missing or duplicated at {url}")
+                    if theme_state["theme"] != "seedling":
+                        failures.append(f"{label}: Seedling is not the default theme at {url}: {theme_state['theme']}")
+                    if not theme_state["stylesheet"]:
+                        failures.append(f"{label}: theme stylesheet missing at {url}")
                     if metrics["h1"] != 1:
                         failures.append(f"{label}: expected one h1, found {metrics['h1']} at {url}")
                     if metrics["scrollWidth"] > metrics["width"] + 2:
