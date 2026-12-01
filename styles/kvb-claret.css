@@ -102,3 +102,29 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     justify-content:center;
   }
 }
+
+/* Explicit foregrounds for dark surfaces. Keep these after all legacy rules. */
+.panel.cta-panel p,
+.panel.cta-panel li,
+.panel.cta-panel small,
+.panel.cta-panel a:not(.btn),
+.svc-cta p,
+.svc-cta li,
+.svc-cta small,
+.svc-cta a:not(.btn) {
+  color: var(--on-dark-muted);
+}
+.panel.cta-panel h1,
+.panel.cta-panel h2,
+.panel.cta-panel h3,
+.svc-cta h1,
+.svc-cta h2,
+.svc-cta h3 {
+  color: var(--on-dark);
+}
+footer .footer-brand p,
+footer .footer-brand li,
+footer .footer-brand small,
+footer .footer-brand a {
+  color: var(--on-dark-muted);
+}
