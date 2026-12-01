@@ -56,6 +56,14 @@ with sync_playwright() as playwright:
                     failures.append(
                         f"{label}: expected computed color-scheme light, found {css_scheme!r}"
                     )
+                emulated_dark = page.evaluate(
+                    "window.matchMedia('(prefers-color-scheme: dark)').matches"
+                )
+                if emulated_dark != (scheme == "dark"):
+                    failures.append(
+                        f"{label}: Playwright preference emulation mismatch; "
+                        f"expected dark={scheme == 'dark'}, found {emulated_dark}"
+                    )
 
                 page.add_script_tag(content=AXE_SOURCE)
                 result = page.evaluate("""async () => {
