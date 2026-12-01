@@ -197,6 +197,19 @@ with sync_playwright() as playwright:
                     })""")
                     if not metrics["title"]:
                         failures.append(f"{label}: missing title at {url}")
+                    theme_state = page.evaluate("""() => ({
+                        selector: document.querySelectorAll("[data-theme-select]").length,
+                        theme: document.documentElement.getAttribute("data-theme"),
+                        stylesheet: [...document.styleSheets].some(sheet =>
+                            sheet.href && sheet.href.includes("styles/theme-preview.css")
+                        )
+                    })""")
+                    if theme_state["selector"] != 1:
+                        failures.append(f"{label}: theme selector missing or duplicated at {url}")
+                    if theme_state["theme"] != "seedling":
+                        failures.append(f"{label}: Seedling is not the default theme at {url}: {theme_state['theme']}")
+                    if not theme_state["stylesheet"]:
+                        failures.append(f"{label}: theme stylesheet missing at {url}")
                     if metrics["h1"] != 1:
                         failures.append(f"{label}: expected one h1, found {metrics['h1']} at {url}")
                     if metrics["scrollWidth"] > metrics["width"] + 2:
