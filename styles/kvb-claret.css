@@ -31,7 +31,9 @@ nav a:hover,.lang:hover{color:var(--green);border-color:var(--gold)}
 .contact-box{border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);box-shadow:0 20px 50px color-mix(in srgb,var(--green-deep) 18%,transparent)}
 .floating-wa{background:var(--green);color:var(--surface)}
 footer{background:var(--green-deep);color:var(--surface)}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}\n.btn.primary:focus-visible,.floating-wa:focus-visible{outline-color:var(--surface)}\n.hero a:focus-visible,.contact a:focus-visible,footer a:focus-visible{outline-color:var(--surface)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.btn.primary:focus-visible,.floating-wa:focus-visible{outline-color:var(--surface)}
+.hero a:focus-visible,.contact a:focus-visible,footer a:focus-visible{outline-color:var(--surface)}
 @media(max-width:700px){.hero-card{backdrop-filter:none;-webkit-backdrop-filter:none}.hero{background:linear-gradient(150deg,var(--green-deep),var(--green))}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
  
