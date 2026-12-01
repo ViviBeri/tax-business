@@ -89,6 +89,7 @@ jobs:
               "scroll.js",
               "multiscroll.js",
               "three-hero.js",
+              "theme-switcher.js",
           )
           scripts = site / "scripts"
           scripts.mkdir()
