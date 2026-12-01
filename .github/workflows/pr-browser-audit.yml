@@ -61,6 +61,7 @@ jobs:
         env:
           KVB_AUDIT_URL: http://127.0.0.1:8000/
       - name: Trace runtime cascade for failing GST text
+        continue-on-error: true
         run: python scripts/debug_cascade.py
         env:
           KVB_AUDIT_URL: http://127.0.0.1:8000/
