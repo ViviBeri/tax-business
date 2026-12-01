@@ -172,7 +172,15 @@ with sync_playwright() as playwright:
     # reveal/image checks above remain focused on the two homepages.
     sitemap = ElementTree.parse("sitemap.xml").getroot()
     namespace = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    urls = [node.text for node in sitemap.findall("sm:url/sm:loc", namespace) if node.text]
+    urls = [
+        node.text.replace(
+            "https://viviberi.github.io/tax-business/",
+            f"{BASE_URL.rstrip(chr(47))}/",
+            1,
+        )
+        for node in sitemap.findall("sm:url/sm:loc", namespace)
+        if node.text
+    ]
     print(f"Running responsive smoke checks for {len(urls)} sitemap URLs")
     for index, url in enumerate(urls, start=1):
         for name, width, height in [("desktop", 1440, 900), ("mobile", 390, 844)]:
