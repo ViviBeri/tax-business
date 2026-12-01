@@ -60,6 +60,10 @@ jobs:
         run: python scripts/browser_audit.py
         env:
           KVB_AUDIT_URL: http://127.0.0.1:8000/
+      - name: Trace runtime cascade for failing GST text
+        run: python scripts/debug_cascade.py
+        env:
+          KVB_AUDIT_URL: http://127.0.0.1:8000/
       - name: Audit rendered colour contrast in light and dark emulation
         run: python scripts/accessibility_audit.py
         env:
