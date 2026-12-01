@@ -304,16 +304,22 @@ with sync_playwright() as playwright:
         # The deployed Pages artifact intentionally excludes the admin prototype.
         # Treat only an explicit 404 on both paths as the expected secure result.
         for path in ("/admin/", "/admin/index.html"):
-            response = page.goto(
-                f"{BASE_URL.rstrip('/')}{path}",
-                wait_until="domcontentloaded",
-                timeout=30000,
-            )
-            status = response.status if response else "no response"
-            if status != 404:
-                failures.append(f"deployed-admin: expected HTTP 404 for {path}, got {status}")
-            else:
-                print(f"deployed-admin: {path} returned HTTP 404 as expected")
+            page = browser.new_page()
+            try:
+                response = page.goto(
+                    f"{BASE_URL.rstrip('/')}{path}",
+                    wait_until="domcontentloaded",
+                    timeout=30000,
+                )
+                status = response.status if response else "no response"
+                if status != 404:
+                    failures.append(f"deployed-admin: expected HTTP 404 for {path}, got {status}")
+                else:
+                    print(f"deployed-admin: {path} returned HTTP 404 as expected")
+            except Exception as error:
+                failures.append(f"deployed-admin: failed to check {path}: {error}")
+            finally:
+                page.close()
     else:
         # Exercise the separate admin prototype at desktop and mobile sizes.
         for name, width, height in [("desktop", 1440, 900), ("mobile", 390, 844)]:
