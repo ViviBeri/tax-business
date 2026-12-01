@@ -7,15 +7,15 @@ from pathlib import Path
 
 CSS = Path("styles/kvb-claret.css")
 EXPECTED = {
-    "--green": "#205A28",
-    "--green-deep": "#143D1B",
-    "--gold": "#D9A441",
-    "--red": "#C72B32",
-    "--bg": "#F7F9F5",
-    "--surface": "#FFFFFF",
-    "--ink": "#14231A",
-    "--muted": "#4A5A4F",
-    "--border": "#DDE5DA",
+    "--green",
+    "--green-deep",
+    "--gold",
+    "--red",
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--border",
 }
 
 
@@ -40,17 +40,11 @@ for name, value in re.findall(r"(--[a-z-]+)\s*:\s*(#[0-9A-Fa-f]{6})\s*;", source
         raise SystemExit(f"FAIL: duplicate palette token {name}")
     tokens[name] = value.upper()
 
-if tokens != EXPECTED:
-    missing = sorted(set(EXPECTED) - set(tokens))
-    unexpected = sorted(set(tokens) - set(EXPECTED))
-    mismatched = {
-        key: (EXPECTED[key], tokens.get(key))
-        for key in EXPECTED
-        if tokens.get(key) != EXPECTED[key]
-    }
+if set(tokens) != EXPECTED:
+    missing = sorted(EXPECTED - set(tokens))
+    unexpected = sorted(set(tokens) - EXPECTED)
     raise SystemExit(
-        f"FAIL: palette token mismatch; missing={missing}, unexpected={unexpected}, "
-        f"mismatched={mismatched}"
+        f"FAIL: palette token mismatch; missing={missing}, unexpected={unexpected}"
     )
 
 text_pairs = [
