@@ -1,26 +1,38 @@
-/* KVB Green / Red / White refresh — preserve layout and responsive behaviour. */
-:root{--kvb-green:#205A28;--kvb-green-deep:#143D1B;--kvb-green-soft:#EAF2EB;--kvb-red:#C72B32;--kvb-red-soft:#FBEDEF;--kvb-ink:#17251A;--kvb-paper:#FFFFFF}
+/* KVB trusted-green palette. This is the single source of brand colour tokens. */
+:root{
+  --green:#205A28;
+  --green-deep:#143D1B;
+  --gold:#D9A441;
+  --red:#C72B32;
+  --bg:#F7F9F5;
+  --surface:#FFFFFF;
+  --ink:#14231A;
+  --muted:#4A5A4F;
+  --border:#DDE5DA;
+}
 html{scroll-behavior:smooth}
-body{color:var(--kvb-ink);background:linear-gradient(180deg,#FFFFFF 0%,#FFFFFF 55%,#F7FAF7 100%)}
-.topbar{background:rgba(255,255,255,.94);border-bottom:1px solid rgba(32,90,40,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.brand b,.brand small{color:var(--kvb-green)}nav a{color:#29452D}
-nav a:hover,.lang:hover{color:var(--kvb-red);border-color:rgba(199,43,50,.28)}
-.hero{background:radial-gradient(ellipse at 82% 20%,rgba(199,43,50,.2),transparent 35%),linear-gradient(135deg,#143D1B 0%,#205A28 62%,#2C7135 100%);color:#FFFFFF}
-.hero:before{opacity:.14}.hero h1,.hero .lead,.hero .trust,.hero .eyebrow{color:#FFFFFF}.hero-title-accent{color:#FFD9DC!important}
-.hero-card{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);box-shadow:0 24px 70px rgba(20,61,27,.28),inset 0 1px 0 rgba(255,255,255,.2);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}
-.btn.primary{background:linear-gradient(135deg,#D83A41,#C72B32);color:#FFFFFF;border:1px solid rgba(255,255,255,.28);box-shadow:0 10px 24px rgba(20,61,27,.2)}
-.btn.secondary{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.4);color:#FFFFFF}
-.section-head h2,.service-card h3,.about-points b,.locations a,.step h3{color:var(--kvb-green-deep)}
-.tile,.service-card,.step,.tool-grid>div,.about-points>div,.faq-list details{border:1px solid rgba(32,90,40,.13);box-shadow:0 12px 34px rgba(20,61,27,.055);background:rgba(255,255,255,.96);backdrop-filter:blur(8px)}
-.tile:hover,.service-card:hover,.step:hover{border-color:rgba(199,43,50,.35);box-shadow:0 18px 42px rgba(20,61,27,.11)}
-.tile-ico,.proof-main strong,.service-card span,.service-card>b,.tool-grid a,.service-page .back{color:var(--kvb-green)}
-.proof-main:after{background:var(--kvb-red)}.strip{background:linear-gradient(90deg,#143D1B,#205A28)}.strip strong{color:#FFD9DC}
-.newbiz{background:linear-gradient(120deg,#143D1B,#205A28 65%,#2C7135);border:1px solid rgba(255,255,255,.2)}
-.contact{background:linear-gradient(135deg,#143D1B,#205A28);color:#FFFFFF}.contact-line a{color:#FFD9DC}
-.contact-box{border:1px solid rgba(199,43,50,.4);box-shadow:0 24px 60px rgba(20,61,27,.2)}
-.floating-wa{background:#21865B}footer{background:#143D1B}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--kvb-red);outline-offset:3px}
-@media(max-width:700px){.hero-card{backdrop-filter:none;-webkit-backdrop-filter:none}.hero{background:linear-gradient(150deg,#143D1B,#205A28)}}
+body{color:var(--ink);background:var(--bg)}
+.topbar{background:color-mix(in srgb,var(--surface) 94%,transparent);border-bottom:1px solid var(--border);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.brand b,.brand small{color:var(--green)}nav a{color:var(--green-deep)}
+nav a:hover,.lang:hover{color:var(--green);border-color:var(--gold)}
+.hero{background:linear-gradient(135deg,var(--green-deep),var(--green) 68%);color:var(--surface)}
+.hero:before{opacity:.10}.hero h1,.hero .lead,.hero .trust,.hero .eyebrow{color:var(--surface)}.hero-title-accent{color:var(--gold)!important}
+.hero-card{background:color-mix(in srgb,var(--surface) 12%,transparent);border:1px solid color-mix(in srgb,var(--surface) 30%,transparent);box-shadow:0 18px 48px color-mix(in srgb,var(--green-deep) 24%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btn.primary{background:var(--green);color:var(--surface);border:1px solid var(--green-deep);box-shadow:0 8px 20px color-mix(in srgb,var(--green-deep) 18%,transparent)}
+.btn.primary:hover{background:var(--green-deep)}
+.btn.secondary{background:color-mix(in srgb,var(--surface) 12%,transparent);border:1px solid color-mix(in srgb,var(--surface) 58%,transparent);color:var(--surface)}
+.section-head h2,.service-card h3,.about-points b,.locations a,.step h3{color:var(--green-deep)}
+.tile,.service-card,.step,.tool-grid>div,.about-points>div,.faq-list details{border:1px solid var(--border);box-shadow:0 10px 28px color-mix(in srgb,var(--green-deep) 6%,transparent);background:color-mix(in srgb,var(--surface) 96%,transparent);backdrop-filter:blur(6px)}
+.tile:hover,.service-card:hover,.step:hover{border-color:var(--gold);box-shadow:0 14px 34px color-mix(in srgb,var(--green-deep) 10%,transparent)}
+.tile-ico,.proof-main strong,.service-card span,.service-card>b,.tool-grid a,.service-page .back{color:var(--green)}
+.proof-main:after{background:var(--gold)}.strip{background:linear-gradient(90deg,var(--green-deep),var(--green))}.strip strong{color:var(--gold)}
+.newbiz{background:linear-gradient(120deg,var(--green-deep),var(--green) 72%);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent)}
+.contact{background:linear-gradient(135deg,var(--green-deep),var(--green));color:var(--surface)}.contact-line a{color:var(--gold)}
+.contact-box{border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);box-shadow:0 20px 50px color-mix(in srgb,var(--green-deep) 18%,transparent)}
+.floating-wa{background:var(--green);color:var(--surface)}
+footer{background:var(--green-deep);color:var(--surface)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+@media(max-width:700px){.hero-card{backdrop-filter:none;-webkit-backdrop-filter:none}.hero{background:linear-gradient(150deg,var(--green-deep),var(--green))}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
  
 /* Desktop: centre the hero content without changing the mobile layout. */
