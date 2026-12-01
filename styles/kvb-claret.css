@@ -19,7 +19,7 @@ nav a:hover,.lang:hover{color:var(--green);border-color:var(--gold)}
 .hero:before{opacity:.10}.hero h1,.hero .lead,.hero .trust,.hero .eyebrow{color:var(--surface)}.hero-title-accent{color:var(--gold)!important}
 .hero-card{background:color-mix(in srgb,var(--surface) 12%,transparent);border:1px solid color-mix(in srgb,var(--surface) 30%,transparent);box-shadow:0 18px 48px color-mix(in srgb,var(--green-deep) 24%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .btn.primary{background:var(--green);color:var(--surface);border:1px solid var(--green-deep);box-shadow:0 8px 20px color-mix(in srgb,var(--green-deep) 18%,transparent)}
-.btn.primary:hover{background:var(--green-deep)}
+.btn.primary:hover,.btn.primary:active{background:var(--green-deep)}
 .btn.secondary{background:color-mix(in srgb,var(--surface) 12%,transparent);border:1px solid color-mix(in srgb,var(--surface) 58%,transparent);color:var(--surface)}
 .section-head h2,.service-card h3,.about-points b,.locations a,.step h3{color:var(--green)}
 .tile,.service-card,.step,.tool-grid>div,.about-points>div,.faq-list details{border:1px solid var(--border);box-shadow:0 10px 28px color-mix(in srgb,var(--green-deep) 6%,transparent);background:color-mix(in srgb,var(--surface) 96%,transparent);backdrop-filter:blur(6px)}
