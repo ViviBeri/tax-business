@@ -108,3 +108,10 @@ footer { background: color-mix(in srgb, var(--theme-primary-strong) 82%, #000); 
 .theme-preview-card button { background: var(--theme-primary); border-color: var(--theme-primary-strong); }
 .theme-preview-card button[aria-pressed="true"] { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
 .theme-preview-note { margin-top: 1rem; color: var(--theme-muted); }
+
+.theme-preview-link { color: var(--theme-primary-strong); font-size: .8rem; font-weight: 700; text-underline-offset: .2em; }
+.theme-preview-link:hover { color: var(--theme-primary); }
+@media (max-width: 700px) {
+  .nav-right { flex-wrap: wrap; }
+  .theme-preview-link { margin-inline-start: auto; }
+}
