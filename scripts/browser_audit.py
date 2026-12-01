@@ -61,6 +61,38 @@ with sync_playwright() as playwright:
                 )
             })""")
             print(f"{label}: initial metrics {metrics}")
+
+            # Verify theme selection, persistence, preview-card interaction and route continuity.
+            theme_select = page.locator("[data-theme-select]")
+            if theme_select.count() != 1:
+                failures.append(f"{label}: theme selector is missing or duplicated")
+            else:
+                theme_select.select_option("winter-white")
+                selected = page.evaluate("""() => ({
+                    theme: document.documentElement.getAttribute("data-theme"),
+                    saved: localStorage.getItem("kvb-site-theme")
+                })""")
+                if selected != {"theme": "winter-white", "saved": "winter-white"}:
+                    failures.append(f"{label}: Winter White selection did not persist: {selected}")
+                page.goto(f"{BASE_URL.rstrip('/')}/theme-preview.html", wait_until="domcontentloaded", timeout=30000)
+                if page.locator('[data-apply-theme="trusted-green"]').count() != 1:
+                    failures.append(f"{label}: Trusted Green preview action is missing")
+                else:
+                    page.locator('[data-apply-theme="trusted-green"]').click()
+                    preview_state = page.evaluate("""() => ({
+                        theme: document.documentElement.getAttribute("data-theme"),
+                        saved: localStorage.getItem("kvb-site-theme"),
+                        pressed: document.querySelector('[data-apply-theme="trusted-green"]')?.getAttribute("aria-pressed")
+                    })""")
+                    if preview_state != {"theme": "trusted-green", "saved": "trusted-green", "pressed": "true"}:
+                        failures.append(f"{label}: preview card did not apply and persist Trusted Green: {preview_state}")
+                page.goto(f"{BASE_URL.rstrip('/')}/{route}", wait_until="domcontentloaded", timeout=30000)
+                persisted = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+                if persisted != "trusted-green":
+                    failures.append(f"{label}: selected theme did not persist across routes: {persisted}")
+                page.locator("[data-theme-select]").select_option("seedling")
+                if page.evaluate("() => document.documentElement.getAttribute('data-theme')") != "seedling":
+                    failures.append(f"{label}: selector could not restore the Seedling default")
             if not metrics["title"].strip():
                 failures.append(f"{label}: missing document title")
             if metrics["scrollWidth"] > metrics["width"] + 2:
