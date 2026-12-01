@@ -175,7 +175,7 @@ with sync_playwright() as playwright:
     urls = [
         node.text.replace(
             "https://viviberi.github.io/tax-business/",
-            f"{BASE_URL.rstrip(chr(47))}/",
+            BASE_URL.rstrip("/") + "/",
             1,
         )
         for node in sitemap.findall("sm:url/sm:loc", namespace)
