@@ -16,6 +16,8 @@ EXPECTED = {
     "--ink",
     "--muted",
     "--border",
+    "--on-dark",
+    "--on-dark-muted",
 }
 
 
@@ -51,7 +53,8 @@ text_pairs = [
     ("ink on page background", "--ink", "--bg"),
     ("muted text on page background", "--muted", "--bg"),
     ("white primary-button text on green", "--surface", "--green"),
-    ("white text on deep-green sections", "--surface", "--green-deep"),
+    ("white text on deep-green sections", "--on-dark", "--green-deep"),
+    ("muted light text on deep-green sections", "--on-dark-muted", "--green-deep"),
     ("white primary-button text on hover", "--surface", "--green-deep"),
     ("white primary-button text on active", "--surface", "--green-deep"),
     ("white WhatsApp button text on green", "--surface", "--green"),

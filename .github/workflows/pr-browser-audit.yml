@@ -39,6 +39,8 @@ jobs:
           python-version: "3.12"
       - name: Build generated pages
         run: python3 _builder/build.py
+      - name: Install axe-core
+        run: npm install --no-save --package-lock=false axe-core@4.10.3
       - name: Install Playwright
         run: |
           python -m pip install --only-binary=:all: "playwright==1.65.0" "greenlet==3.5.6"
@@ -58,6 +60,16 @@ jobs:
         run: python scripts/browser_audit.py
         env:
           KVB_AUDIT_URL: http://127.0.0.1:8000/
+      - name: Trace runtime cascade for failing GST text
+        continue-on-error: true
+        run: python scripts/debug_cascade.py
+        env:
+          KVB_AUDIT_URL: http://127.0.0.1:8000/
+      - name: Audit rendered colour contrast in light and dark emulation
+        run: python scripts/accessibility_audit.py
+        env:
+          KVB_AUDIT_URL: http://127.0.0.1:8000/
+          KVB_REQUIRE_LOCAL_AUDIT: "1"
       - name: Upload desktop and mobile screenshots
         if: always()
         uses: actions/upload-artifact@v6
