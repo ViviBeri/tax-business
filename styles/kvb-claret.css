@@ -21,7 +21,7 @@ nav a:hover,.lang:hover{color:var(--green);border-color:var(--gold)}
 .btn.primary{background:var(--green);color:var(--surface);border:1px solid var(--green-deep);box-shadow:0 8px 20px color-mix(in srgb,var(--green-deep) 18%,transparent)}
 .btn.primary:hover{background:var(--green-deep)}
 .btn.secondary{background:color-mix(in srgb,var(--surface) 12%,transparent);border:1px solid color-mix(in srgb,var(--surface) 58%,transparent);color:var(--surface)}
-.section-head h2,.service-card h3,.about-points b,.locations a,.step h3{color:var(--green-deep)}
+.section-head h2,.service-card h3,.about-points b,.locations a,.step h3{color:var(--green)}
 .tile,.service-card,.step,.tool-grid>div,.about-points>div,.faq-list details{border:1px solid var(--border);box-shadow:0 10px 28px color-mix(in srgb,var(--green-deep) 6%,transparent);background:color-mix(in srgb,var(--surface) 96%,transparent);backdrop-filter:blur(6px)}
 .tile:hover,.service-card:hover,.step:hover{border-color:var(--gold);box-shadow:0 14px 34px color-mix(in srgb,var(--green-deep) 10%,transparent)}
 .tile-ico,.proof-main strong,.service-card span,.service-card>b,.tool-grid a,.service-page .back{color:var(--green)}
