@@ -22,6 +22,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     for selector, route in TARGETS:
         page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.route("**/*", lambda route: route.continue_() if urlparse(route.request.url).hostname in {"127.0.0.1", "localhost"} else route.abort())
         url = urljoin(BASE_URL, route)
         response = page.goto(url, wait_until="networkidle", timeout=60000)
         print(f"\n=== TARGET {selector} PAGE {url} STATUS {response.status if response else 'NO_RESPONSE'} ===")
@@ -91,19 +92,20 @@ with sync_playwright() as playwright:
                     continue
                 header = header_by_id.get(rule.get("styleSheetId"), {})
                 selector_text = rule.get("selectorList", {}).get("text", "<unknown selector>")
-                start = rule.get(" style", {}).get("range", {}) if False else rule.get("range", {})
-                line = (header.get("startLine", 0) + start.get("startLine", 0) + 1)
+                start = style.get("range", {})
+                line = header.get("startLine", 0) + start.get("startLine", 0) + 1
+                matching = entry.get("matchingSelectors", [])
                 source = header.get("sourceURL", header.get("origin", "<unknown source>"))
                 print(
                     "MATCHED_RULE:",
                     f"source={source}",
                     f"line={line}",
                     f"selector={selector_text!r}",
+                    f"matching_selector_indexes={matching!r}",
                     f"declarations={declarations!r}"
                 )
                 count += 1
-        for inherited in matched.get(" inherited", []) if False else matched.get("inherited", []):
-            parent_node = inherited.get("inlineStyle", {})
+        for inherited in matched.get("inherited", []):
             for entry in inherited.get("matchedCSSRules", []):
                 rule = entry.get("rule", {})
                 declarations = [
@@ -113,7 +115,7 @@ with sync_playwright() as playwright:
                 if not declarations:
                     continue
                 header = header_by_id.get(rule.get("styleSheetId"), {})
-                start = rule.get("range", {})
+                start = rule.get("style", {}).get("range", {})
                 line = header.get("startLine", 0) + start.get("startLine", 0) + 1
                 print(
                     "INHERITED_RULE:",
