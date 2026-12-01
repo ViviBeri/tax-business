@@ -64,6 +64,8 @@ with sync_playwright() as playwright:
         }"""))
 
         cdp = page.context.new_cdp_session(page)
+        stylesheet_headers = []
+        cdp.on("CSS.styleSheetAdded", lambda event: stylesheet_headers.append(event["header"]))
         cdp.send("DOM.enable")
         cdp.send("CSS.enable")
         document = cdp.send("DOM.getDocument", {"depth": -1, "pierce": True})["root"]
@@ -76,8 +78,7 @@ with sync_playwright() as playwright:
             page.close()
             continue
 
-        headers = cdp.send("CSS.getAllStyleSheets")["headers"]
-        header_by_id = {item["styleSheetId"]: item for item in headers}
+        header_by_id = {item["styleSheetId"]: item for item in stylesheet_headers}
         matched = cdp.send("CSS.getMatchedStylesForNode", {"nodeId": node_id})
         count = 0
         for group_name in ("matchedCSSRules",):
