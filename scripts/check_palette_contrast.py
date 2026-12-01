@@ -50,15 +50,22 @@ if set(tokens) != EXPECTED:
 text_pairs = [
     ("ink on page background", "--ink", "--bg"),
     ("muted text on page background", "--muted", "--bg"),
-    ("green text on white surface", "--green", "--surface"),
-    ("deep-green text on white surface", "--green-deep", "--surface"),
-    ("red warning text on white surface", "--red", "--surface"),
+    ("white primary-button text on green", "--surface", "--green"),
+    ("white text on deep-green sections", "--surface", "--green-deep"),
+    ("white primary-button text on hover", "--surface", "--green-deep"),
+    ("white primary-button text on active", "--surface", "--green-deep"),
+    ("white WhatsApp button text on green", "--surface", "--green"),
     ("gold text on deep-green surface", "--gold", "--green-deep"),
+    ("red warning text on white surface", "--red", "--surface"),
 ]
 ui_pairs = [
     ("green control boundary on white surface", "--green", "--surface"),
     ("red warning indicator on white surface", "--red", "--surface"),
     ("gold accent on deep-green surface", "--gold", "--green-deep"),
+    ("green focus ring on page background", "--green", "--bg"),
+    ("white focus ring on green primary button", "--surface", "--green"),
+    ("white focus ring on deep-green section", "--surface", "--green-deep"),
+    ("white focus ring on green WhatsApp button", "--surface", "--green"),
 ]
 
 failures = []
