@@ -9,6 +9,8 @@
   --ink:#14231A;
   --muted:#4A5A4F;
   --border:#DDE5DA;
+  --on-dark:#FFFFFF;
+  --on-dark-muted:#E7F0EB;
 }
 html{scroll-behavior:smooth}
 body{color:var(--ink);background:var(--bg)}
