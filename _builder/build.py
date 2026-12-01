@@ -128,7 +128,7 @@ def head(r, title, desc, path, ld="", alts=None):
             f'<link rel="canonical" href="{u}"><meta property="og:type" content="website"><meta property="og:site_name" content="KVB ENTERPRISES">'
             f'<meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{u}">'
             f'<meta property="og:image" content="{S}/assets/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="{locale}"><meta name="twitter:card" content="summary_large_image">{alt}<link rel="icon" type="image/png" href="{r}assets/logo.png">'
-            f'<link rel="stylesheet" href="{r}style.css"><link rel="stylesheet" href="{r}theme.css?v=header-balance-2"><link rel="stylesheet" href="{r}design-system.css"><link rel="stylesheet" href="{r}homepage-redesign.css?v=25"><link rel="stylesheet" href="{r}styles/glass.css?v=mobile-timeline-flow-20261111"><link rel="stylesheet" href="{r}styles/astryx-foundations.css?v=2"><link rel="stylesheet" href="{r}styles/kvb-editorial-v2.css?v=1"><link rel="stylesheet" href="{r}site-quality-fix.css?v=5"><link rel="stylesheet" href="{r}styles/taste-direction.css?v=2"><link rel="stylesheet" href="{r}styles/kvb-claret.css?v=1"><script async src="https://www.googletagmanager.com/gtag/js?id={GA}"></script>'
+            f'<link rel="stylesheet" href="{r}style.css"><link rel="stylesheet" href="{r}theme.css?v=header-balance-2"><link rel="stylesheet" href="{r}design-system.css"><link rel="stylesheet" href="{r}homepage-redesign.css?v=25"><link rel="stylesheet" href="{r}styles/glass.css?v=mobile-timeline-flow-20261111"><link rel="stylesheet" href="{r}styles/astryx-foundations.css?v=2"><link rel="stylesheet" href="{r}styles/kvb-editorial-v2.css?v=1"><link rel="stylesheet" href="{r}site-quality-fix.css?v=5"><link rel="stylesheet" href="{r}styles/taste-direction.css?v=2"><link rel="stylesheet" href="{r}styles/kvb-claret.css?v=1"><link rel="stylesheet" href="{r}styles/theme-preview.css?v=1"><script async src="https://www.googletagmanager.com/gtag/js?id={GA}"></script>'
             f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','{GA}');</script>{ld}</head><body><noscript class=\"noscript-notice\">{T('span', 'JavaScript is disabled. All service information and contact links remain available.', 'JavaScript முடக்கப்பட்டுள்ளது. அனைத்து சேவைத் தகவல்களும் தொடர்பு இணைப்புகளும் கிடைக்கும்.')}</noscript>")
 
 def header(r, alt=None, lang_fallback=None):
@@ -142,7 +142,36 @@ def header(r, alt=None, lang_fallback=None):
     return (f'<header class="topbar"><div class="wrap nav"><a class="brand" href="{home}" aria-label="KVB ENTERPRISES home">'
             f'<img src="{r}assets/logo.png" alt="KVB ENTERPRISES logo" width="56" height="47"><span><b>KVB</b> ENTERPRISES<small>{L("Tax &amp; Business Compliance")}</small></span></a>'
             f'<div class="nav-right"><nav id="mainNav" aria-label="Main navigation">{n}</nav>{lg}'
+            f'<div class="theme-controls"><label for="kvbThemeSelect">{L("Theme", "தோற்றம்")}</label><select id="kvbThemeSelect" data-theme-select aria-label="{L("Choose site theme", "தளத் தோற்றத்தைத் தேர்ந்தெடுக்கவும்")}"><option value="seedling">Seedling</option><option value="winter-white">Winter White</option><option value="trusted-green">{L("Trusted Green", "நம்பகமான பச்சை")}</option></select></div>'
             f'<button class="menu" id="menuBtn" type="button" aria-label="Open menu" aria-controls="mainNav" aria-expanded="false">☰</button></div></div></header>')
+
+def theme_preview():
+    """Generate a focused preview page for the three selectable KVB themes."""
+    title = "Choose a Website Theme | KVB ENTERPRISES"
+    desc = "Preview Seedling, Winter White and Trusted Green themes for the KVB ENTERPRISES website."
+    b = head("", title, desc, "theme-preview.html")
+    b += header("")
+    b += '<main class="section"><div class="wrap">'
+    b += T("h1", "Preview website themes", "தளத் தோற்றங்களை முன்னோட்டம் பார்க்க")
+    b += T("p", "Compare the three colour systems before choosing the look you prefer.", "உங்களுக்கு விருப்பமான தோற்றத்தைத் தேர்வு செய்வதற்கு முன் மூன்று வண்ண அமைப்புகளையும் ஒப்பிடுங்கள்.")
+    b += '<div class="theme-preview-grid">'
+    cards = [
+        ("seedling", "Seedling", "Soft botanical greens and natural surfaces.", "மென்மையான இயற்கைப் பச்சை மற்றும் இயல்பான பின்னணி."),
+        ("winter-white", "Winter White", "Cool whites with calm blue-grey accents.", "குளிர்ச்சியான வெள்ளை மற்றும் நீல-சாம்பல் சிறப்பம்சங்கள்."),
+        ("trusted-green", "Trusted Green", "The established KVB green identity.", "தற்போதைய KVB பச்சை அடையாளம்.")
+    ]
+    for key, name, en, ta in cards:
+        b += f'<article class="theme-preview-card" data-preview-theme="{key}"><h2>{name}</h2>'
+        b += f'<p>{en if LANG == "en" else ta}</p>'
+        b += '<div class="theme-swatch-row" aria-hidden="true">'
+        b += f'<span class="theme-swatch" style="background:var(--theme-page)"></span><span class="theme-swatch" style="background:var(--theme-primary)"></span><span class="theme-swatch" style="background:var(--theme-accent)"></span>'
+        b += '</div>'
+        b += f'<button type="button" data-apply-theme="{key}" aria-pressed="false">{L("Preview this theme", "இந்தத் தோற்றத்தைப் பார்க்க")}</button></article>'
+    b += '</div><p class="theme-preview-note">'
+    b += L("Your selection is saved only in this browser. You can change it at any time from the header.", "உங்கள் தேர்வு இந்த உலாவியில் மட்டுமே சேமிக்கப்படும். தலைப்புப் பகுதியில் எப்போது வேண்டுமானாலும் மாற்றலாம்.")
+    b += '</p></div></main>'
+    b += foot("")
+    return b
 
 def foot(r):
     bar = (f'<div class="mbar"><a href="{wa("Hello Vivian, I would like to know about your services.")}" target="_blank" rel="noopener" data-loc="mobile-bar">{ICON}WhatsApp</a>'
@@ -152,7 +181,7 @@ def foot(r):
             f'<div><b>KVB ENTERPRISES</b><p>{L("Tax &amp; Business Compliance Services")}</p></div></div>'
             f'<div>GST • ITR • FSSAI • PAN • MSME • Trademark • DSC<br>{L("Puducherry &amp; nearby areas")}</div>'
             f'<div><a href="{r}privacy.html">Privacy</a> • <a href="{r}terms.html">Terms</a><br>© <span class="yr">{TD.year}</span> KVB ENTERPRISES</div></div></footer>'
-            f'<script src="{r}script.js?v=menu-fix-6" defer></script><script src="{r}scripts/scroll-craft.js?v=3" defer></script><script type="module" src="{r}scripts/scroll.js"></script><script type="module" src="{r}scripts/multiscroll.js"></script><script type="module" src="{r}scripts/three-hero.js?v=2"></script></body></html>')
+            f'<script src="{r}script.js?v=menu-fix-6" defer></script><script src="{r}scripts/theme-switcher.js?v=1" defer></script><script src="{r}scripts/scroll-craft.js?v=3" defer></script><script type="module" src="{r}scripts/scroll.js"></script><script type="module" src="{r}scripts/multiscroll.js"></script><script type="module" src="{r}scripts/three-hero.js?v=2"></script></body></html>')
 
 def btn(href, en, ta, cls="primary", loc="", ico=False, ext=True):
     t = ' target="_blank" rel="noopener"' if ext else ""
@@ -585,7 +614,9 @@ def main():
     w("ta/index.html", index())
     for s in SV:
         w(f"ta/services/{s[0]}.html", service(s, "../../", f"ta/services/{s[0]}.html"))
-    # Sitemap
+    # Theme preview page and sitemap
+    LANG = "en"
+    w("theme-preview.html", theme_preview())
     w("sitemap.xml", sitemap())
     w("sitemap.txt", "\n".join(f"{S}/{u}" for u, _ in sitemap_urls()) + "\n")
 
