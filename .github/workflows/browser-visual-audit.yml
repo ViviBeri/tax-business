@@ -7,6 +7,7 @@ on:
       - redesign
     paths:
       - "scripts/browser_audit.py"
+      - "scripts/accessibility_audit.py"
       - "styles/**"
       - "site-quality-fix.css"
       - "homepage-redesign.css"
@@ -35,12 +36,16 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Install axe-core
+        run: npm install --no-save --package-lock=false axe-core@4.10.3
       - name: Install Playwright
         run: |
           python -m pip install --only-binary=:all: "playwright==1.65.0" "greenlet==3.5.6"
           python -m playwright install --with-deps chromium
       - name: Capture deployed site and check browser health
         run: python scripts/browser_audit.py
+      - name: Audit rendered colour contrast in light and dark emulation
+        run: python scripts/accessibility_audit.py
       - name: Upload desktop and mobile screenshots
         if: always()
         uses: actions/upload-artifact@v6
