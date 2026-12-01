@@ -166,9 +166,9 @@ def theme_preview():
         b += '<div class="theme-swatch-row" aria-hidden="true">'
         b += f'<span class="theme-swatch" style="background:var(--theme-page)"></span><span class="theme-swatch" style="background:var(--theme-primary)"></span><span class="theme-swatch" style="background:var(--theme-accent)"></span>'
         b += '</div>'
-        b += f'<button type="button" data-apply-theme="{key}" aria-pressed="false">{L("Preview this theme", "இந்தத் தோற்றத்தைப் பார்க்க")}</button></article>'
+        b += f'<button type="button" data-apply-theme="{key}" aria-pressed="false">{("இந்தத் தோற்றத்தைப் பார்க்க" if LANG == "ta" else "Preview this theme")}</button></article>'
     b += '</div><p class="theme-preview-note">'
-    b += L("Your selection is saved only in this browser. You can change it at any time from the header.", "உங்கள் தேர்வு இந்த உலாவியில் மட்டுமே சேமிக்கப்படும். தலைப்புப் பகுதியில் எப்போது வேண்டுமானாலும் மாற்றலாம்.")
+    b += ("உங்கள் தேர்வு இந்த உலாவியில் மட்டுமே சேமிக்கப்படும். தலைப்புப் பகுதியில் எப்போது வேண்டுமானாலும் மாற்றலாம்." if LANG == "ta" else "Your selection is saved only in this browser. You can change it at any time from the header.")
     b += '</p></div></main>'
     b += foot("")
     return b
