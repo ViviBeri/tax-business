@@ -142,7 +142,7 @@ def header(r, alt=None, lang_fallback=None):
     return (f'<header class="topbar"><div class="wrap nav"><a class="brand" href="{home}" aria-label="KVB ENTERPRISES home">'
             f'<img src="{r}assets/logo.png" alt="KVB ENTERPRISES logo" width="56" height="47"><span><b>KVB</b> ENTERPRISES<small>{L("Tax &amp; Business Compliance")}</small></span></a>'
             f'<div class="nav-right"><nav id="mainNav" aria-label="Main navigation">{n}</nav>{lg}'
-            f'<a class="theme-preview-link" href="{r}theme-preview.html">{L("Preview themes", "தோற்றங்களைப் பார்க்க")}</a><div class="theme-controls"><label for="kvbThemeSelect">{L("Theme", "தோற்றம்")}</label><select id="kvbThemeSelect" data-theme-select aria-label="{L("Choose site theme", "தளத் தோற்றத்தைத் தேர்ந்தெடுக்கவும்")}"><option value="seedling">Seedling</option><option value="winter-white">Winter White</option><option value="trusted-green">{L("Trusted Green", "நம்பகமான பச்சை")}</option></select></div>'
+            f'<a class="theme-preview-link" href="{r}theme-preview.html">{("தோற்றங்களைப் பார்க்க" if LANG == "ta" else "Preview themes")}</a><div class="theme-controls"><label for="kvbThemeSelect">{("தோற்றம்" if LANG == "ta" else "Theme")}</label><select id="kvbThemeSelect" data-theme-select aria-label="{("தளத் தோற்றத்தைத் தேர்ந்தெடுக்கவும்" if LANG == "ta" else "Choose site theme")}"><option value="seedling">Seedling</option><option value="winter-white">Winter White</option><option value="trusted-green">{("நம்பகமான பச்சை" if LANG == "ta" else "Trusted Green")}</option></select></div>'
             f'<button class="menu" id="menuBtn" type="button" aria-label="Open menu" aria-controls="mainNav" aria-expanded="false">☰</button></div></div></header>')
 
 def theme_preview():
