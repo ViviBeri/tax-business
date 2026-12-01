@@ -3,8 +3,9 @@
    layout, readable contrast, and consistent controls across English/Tamil pages.
 */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --site-ink: #172b3d;
+  --site-dark-surface: #172b3d;
   --site-body: #40536a;
   --site-muted: #637786;
   --site-green: #147a80;
@@ -81,7 +82,7 @@ a.lang,.lang { color: #176b70; background: #edf4f5; border: 1px solid #d5e2e8; }
   color: #176b70;
 }
 .svc-body { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.72fr); gap: 28px; align-items: start; }
-.svc-cta,.cta-panel { background: #172b3d; color: #fff; }
+.svc-cta,.cta-panel { background: var(--site-dark-surface); color: var(--on-dark); }
 .svc-cta :where(h2,p,li,small),.cta-panel :where(h2,p,li,small) { color: #f1f5f9; }
 .svc-cta .price { color: var(--site-ink); background: #e5f5eb; }
 @media (max-width: 760px) {
@@ -129,7 +130,7 @@ body :where(input,select,textarea):focus-visible {
 .clients .big strong,.proof-main strong { color: #b8e2df; }
 footer a { color: #b8e2df; }
 .mbar a:first-child,.floating-wa { color: #fff; background: #147a80; }
-.mbar a:last-child { color: #fff; background: #172b3d; }
+.mbar a:last-child { color: var(--on-dark); background: var(--site-dark-surface); }
 
 /* Homepage light hero: explicit text colors prevent legacy gradient clipping. */
 body .hero {
@@ -141,7 +142,7 @@ body .hero h1 .hero-title-accent,body .hero .eyebrow { color: #147a80; }
 body .hero .lead,body .hero .hero-copy .trust { color: #40536a; }
 body .hero .hero-card { background: #fff; color: var(--site-ink); border: 1px solid #d5e2e8; }
 body .hero .hero-card :where(p,span,small) { color: #40536a; }
-body .hero .hero-card .mini { background: #172b3d; color: #fff; }
+body .hero .hero-card .mini { background: var(--site-dark-surface); color: var(--on-dark); }
 body .hero .hero-card .mini strong { color: #b8e2df; }
 body .hero .hero-card .quick a { color: #176b70; background: #e5f0f2; border-color: #d5e2e8; }
 body .hero .actions .btn.primary { color: #fff; background: #147a80; }
@@ -1841,4 +1842,30 @@ body #locations .location-card--featured .location-card__arrow {
   body #services #serviceTiles > .tile b {
     font-size: 14px;
   }
+}
+
+/* Explicit foregrounds for dark surfaces. Keep these after all legacy rules. */
+.panel.cta-panel p,
+.panel.cta-panel li,
+.panel.cta-panel small,
+.panel.cta-panel a:not(.btn),
+.svc-cta p,
+.svc-cta li,
+.svc-cta small,
+.svc-cta a:not(.btn) {
+  color: var(--on-dark-muted);
+}
+.panel.cta-panel h1,
+.panel.cta-panel h2,
+.panel.cta-panel h3,
+.svc-cta h1,
+.svc-cta h2,
+.svc-cta h3 {
+  color: var(--on-dark);
+}
+footer .footer-brand p,
+footer .footer-brand li,
+footer .footer-brand small,
+footer .footer-brand a {
+  color: var(--on-dark-muted);
 }
