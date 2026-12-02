@@ -65,6 +65,13 @@ jobs:
           cat /tmp/kvb-current-http.log
           cat /tmp/kvb-baseline-http.log
           exit 1
+      - name: Trace location summary styles (PR and main, light and dark)
+        if: always()
+        run: python scripts/homepage_contrast_audit.py --trace-only
+        env:
+          KVB_AUDIT_URL: http://127.0.0.1:8000/
+          KVB_BASELINE_URL: http://127.0.0.1:8001/
+          KVB_TRACE_ROUTE: locations/gst-registration-chidambaram.html
       - name: Audit English and Tamil homepages
         run: python scripts/browser_audit.py
         env:

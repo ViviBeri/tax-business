@@ -117,6 +117,7 @@ def verify_axe_regression_guard() -> None:
 
 
 verify_axe_regression_guard()
+print("PASS: axe regression guard self-test")
 
 def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, require_light_scheme: bool) -> dict:
     context = browser.new_context(
@@ -224,7 +225,107 @@ def linked_stylesheet_paths() -> set[Path]:
     return linked
 
 
-failures: list[str] = []
+
+def scan_literal_tokens() -> list[str]:
+    """Scan generated HTML and CSS files literally; CSS scan includes imported assets."""
+    scanned = set()
+    failures_found = []
+    tokens = ("prefers-color-scheme", "light-dark(", "color-scheme")
+    for pattern in ("*.html", "*.css"):
+        for path in Path(".").rglob(pattern):
+            if any(part in {".git", "node_modules", ".venv", "__pycache__"} for part in path.parts):
+                continue
+            resolved = path.resolve()
+            if resolved in scanned:
+                continue
+            scanned.add(resolved)
+            try:
+                lines = resolved.read_text(encoding="utf-8").splitlines()
+            except (OSError, UnicodeError) as exc:
+                failures_found.append(f"Unable to scan {path}: {exc}")
+                print(f"LITERAL_SCAN_READ_ERROR {path}: {exc}")
+                continue
+            for number, line in enumerate(lines, 1):
+                lowered = line.lower()
+                for token in tokens:
+                    start = 0
+                    needle = token.lower()
+                    while (offset := lowered.find(needle, start)) >= 0:
+                        print(f"LITERAL_HIT {path}:{number}:{offset + 1} token={token!r} line={line.strip()}")
+                        if token == "prefers-color-scheme":
+                            failures_found.append(f"{path}:{number}: forbidden prefers-color-scheme literal")
+                        start = offset + len(needle)
+    print(f"LITERAL_SCAN_FILES {len(scanned)}")
+    return failures_found
+
+
+def trace_location_summary() -> None:
+    """Print computed summary styles and ancestor backgrounds for PR/main builds."""
+    route = os.environ.get("KVB_TRACE_ROUTE", "locations/gst-registration-chidambaram.html")
+    targets = (("PR", os.environ.get("KVB_AUDIT_URL", "http://127.0.0.1:8000/")),
+               ("MAIN", os.environ.get("KVB_BASELINE_URL", "http://127.0.0.1:8001/")))
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            for build, base_url in targets:
+                for scheme in ("light", "dark"):
+                    context = browser.new_context(color_scheme=scheme, viewport={"width": 390, "height": 844})
+                    page = context.new_page()
+                    try:
+                        url = urljoin(base_url.rstrip("/") + "/", route)
+                        response = page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                        if response is None or response.status >= 400:
+                            print(f"TRACE_ERROR build={build} scheme={scheme} url={url} status={response.status if response else 'no response'}")
+                            continue
+                        root_scheme = page.locator(":root").evaluate("el => getComputedStyle(el).colorScheme")
+                        summary = page.locator("details > summary").first
+                        if summary.count() == 0:
+                            print(f"TRACE_ERROR build={build} scheme={scheme}: no details summary")
+                            continue
+                        values = summary.evaluate("""el => {
+                          const s = getComputedStyle(el), chain = [];
+                          for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+                            const c = getComputedStyle(n);
+                            chain.push({tag:n.tagName.toLowerCase(),id:n.id,className:typeof n.className === 'string' ? n.className : '',backgroundColor:c.backgroundColor,backgroundImage:c.backgroundImage,opacity:c.opacity});
+                          }
+                          return {color:s.color,backgroundColor:s.backgroundColor,backgroundImage:s.backgroundImage,chain};
+                        }""")
+                        print(f"TRACE build={build} scheme={scheme} url={page.url} root_colorScheme={root_scheme}")
+                        print(f"TRACE_SUMMARY build={build} scheme={scheme} color={values['color']} backgroundColor={values['backgroundColor']} backgroundImage={values['backgroundImage']}")
+                        print(f"TRACE_ANCESTOR_CHAIN build={build} scheme={scheme} {json.dumps(values['chain'], ensure_ascii=False)}")
+                        cdp = context.new_cdp_session(page)
+                        cdp.send("DOM.enable")
+                        cdp.send("CSS.enable")
+                        root = cdp.send("DOM.getDocument")["root"]["nodeId"]
+                        node = cdp.send("DOM.querySelector", {"nodeId":root,"selector":"details > summary"})
+                        if not node.get("nodeId"):
+                            print(f"TRACE_RULE_ERROR build={build} scheme={scheme}: summary node unavailable")
+                            continue
+                        matched = cdp.send("CSS.getMatchedStylesForNode", {"nodeId":node["nodeId"]})
+                        for prop in ("color", "background-color"):
+                            candidates = []
+                            for match in matched.get("matchedCSSRules", []):
+                                rule = match.get("rule", {})
+                                style = rule.get("style", {})
+                                line = (style.get("range") or rule.get("range") or {}).get("startLine")
+                                for declaration in style.get("cssProperties", []):
+                                    if declaration.get("name") == prop and declaration.get("value") and not declaration.get("disabled"):
+                                        candidates.append({"selector":rule.get("selectorList",{}).get("text"),"value":declaration.get("value"),"important":declaration.get("important",False),"source":rule.get("origin"),"line":line + 1 if isinstance(line,int) else None,"styleSheetId":rule.get("styleSheetId")})
+                            print(f"TRACE_RULE_CANDIDATES build={build} scheme={scheme} property={prop} {json.dumps(candidates,ensure_ascii=False)}")
+                    except Exception as exc:
+                        print(f"TRACE_ERROR build={build} scheme={scheme}: {type(exc).__name__}: {exc}")
+                    finally:
+                        context.close()
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__" and "--trace-only" in os.sys.argv:
+    trace_location_summary()
+    raise SystemExit(0)
+
+
+failures: list[str] = scan_literal_tokens()
 for css_path in sorted(linked_stylesheet_paths()):
     css_source = css_path.read_text(encoding="utf-8")
     if re.search(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)", css_source, re.IGNORECASE):
