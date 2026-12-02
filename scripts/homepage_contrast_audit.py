@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from html.parser import HTMLParser
 import os
 import re
 from pathlib import Path
@@ -193,13 +194,41 @@ if not AXE_PATH.is_file():
     raise SystemExit("FAIL: axe-core missing; install axe-core@4.10.3 first")
 AXE_SOURCE = AXE_PATH.read_text(encoding="utf-8")
 
+class StylesheetLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.hrefs = []
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        rel = values.get("rel", "").lower().split()
+        href = values.get("href", "")
+        if tag.lower() == "link" and "stylesheet" in rel and href and not href.startswith(("https://", "http://", "//", "data:")):
+            self.hrefs.append(href.split("?", 1)[0].split("#", 1)[0])
+
+
+def linked_stylesheet_paths() -> set[Path]:
+    linked = set()
+    for html_path in Path(".").rglob("*.html"):
+        if ".git" in html_path.parts or "node_modules" in html_path.parts:
+            continue
+        parser = StylesheetLinks()
+        parser.feed(html_path.read_text(encoding="utf-8"))
+        for href in parser.hrefs:
+            candidate = (html_path.parent / href).resolve()
+            try:
+                relative = candidate.relative_to(Path(".").resolve())
+            except ValueError:
+                continue
+            if candidate.is_file() and candidate.suffix.lower() == ".css":
+                linked.add(relative)
+    return linked
+
+
 failures: list[str] = []
-for css_path in Path(".").rglob("*.css"):
-    if ".git" in css_path.parts or "node_modules" in css_path.parts or css_path.as_posix() == "styles/kvb-premium-pass.css":
-        continue
+for css_path in sorted(linked_stylesheet_paths()):
     css_source = css_path.read_text(encoding="utf-8")
     if re.search(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)", css_source, re.IGNORECASE):
-        failures.append(f"{css_path}: dark prefers-color-scheme block remains")
+        failures.append(f"{css_path}: linked stylesheet contains dark prefers-color-scheme block")
 for html_path in Path(".").rglob("*.html"):
     if ".git" in html_path.parts:
         continue
