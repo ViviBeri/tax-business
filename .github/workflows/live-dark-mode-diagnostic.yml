@@ -1,0 +1,46 @@
+name: Live homepage dark-mode diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostic/live-dark-mode
+    paths:
+      - ".github/workflows/live-dark-mode-diagnostic.yml"
+      - "scripts/live_dark_mode_diagnostic.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-dark-mode-diagnostic
+  cancel-in-progress: true
+
+jobs:
+  diagnose:
+    name: Inspect live homepage in dark and light emulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out diagnostic branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Playwright
+        run: |
+          python -m pip install --only-binary=:all: "playwright==1.65.0" "greenlet==3.5.6"
+          python -m playwright install --with-deps chromium
+      - name: Run read-only live-site diagnostic
+        run: python scripts/live_dark_mode_diagnostic.py
+        env:
+          KVB_LIVE_URL: https://viviberi.github.io/tax-business/
+      - name: Upload dark/light screenshots and computed-style reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: kvb-live-dark-mode-diagnostic
+          path: live-dark-mode-artifacts/
+          if-no-files-found: error
+          retention-days: 14
