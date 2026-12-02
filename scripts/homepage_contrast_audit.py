@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 CURRENT_URL = os.environ.get("KVB_AUDIT_URL", "http://127.0.0.1:8000/").rstrip("/") + "/"
 BASELINE_URL = os.environ.get("KVB_BASELINE_URL", "http://127.0.0.1:8001/").rstrip("/") + "/"
 AXE_PATH = Path("node_modules/axe-core/axe.min.js")
+AUDIT_STABILITY_CSS = "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }"
 OUT = Path("contrast-audit")
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -129,7 +130,7 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
         is_mobile=True,
         has_touch=True,
         color_scheme=scheme,
-        reduced_motion="no-preference",
+        reduced_motion="reduce",
     )
     page = context.new_page()
     try:
@@ -137,7 +138,9 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
         response = page.goto(url, wait_until="domcontentloaded", timeout=90000)
         if response is None or response.status >= 400:
             raise RuntimeError(f"{url} returned {response.status if response else 'no response'}")
-        page.wait_for_timeout(250)
+        page.add_style_tag(content=AUDIT_STABILITY_CSS)
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        page.wait_for_timeout(100)
 
         for selector in SAMPLES.get(PAGE_NAME, ()):
             locator = page.locator(selector)
@@ -145,6 +148,9 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
                 locator.nth(index).scroll_into_view_if_needed(timeout=15000)
                 page.wait_for_timeout(550)
 
+        loaded_stylesheets = page.evaluate("""() => Array.from(document.styleSheets).map(sheet => ({
+          href: sheet.href, disabled: sheet.disabled, media: sheet.media ? sheet.media.mediaText : ""
+        }))""")
         meta_locator = page.locator('meta[name="color-scheme"]')
         meta = meta_locator.first.get_attribute("content") if meta_locator.count() else None
         css_scheme = page.locator("html").evaluate("el => getComputedStyle(el).colorScheme")
@@ -186,6 +192,9 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
             "viewport": {"width": 390, "height": 844},
             "metaColorScheme": meta,
             "computedColorScheme": css_scheme,
+            "loadedStylesheets": loaded_stylesheets,
+            "reducedMotion": "reduce",
+            "stabilityCssInjected": True,
             "axeViolations": axe["violations"],
             "axeIncomplete": axe["incomplete"],
             "samples": samples,
@@ -271,7 +280,7 @@ def trace_location_summary() -> None:
         try:
             for build, base_url in targets:
                 for scheme in ("light", "dark"):
-                    context = browser.new_context(color_scheme=scheme, viewport={"width": 390, "height": 844})
+                    context = browser.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width": 390, "height": 844})
                     page = context.new_page()
                     try:
                         url = urljoin(base_url.rstrip("/") + "/", route)
@@ -279,7 +288,10 @@ def trace_location_summary() -> None:
                         if response is None or response.status >= 400:
                             print(f"TRACE_ERROR build={build} scheme={scheme} url={url} status={response.status if response else 'no response'}")
                             continue
+                        page.add_style_tag(content=AUDIT_STABILITY_CSS)
+                        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
                         root_scheme = page.locator(":root").evaluate("el => getComputedStyle(el).colorScheme")
+                        loaded_stylesheets = page.evaluate("() => Array.from(document.styleSheets).map(sheet => sheet.href)")
                         summary = page.locator("details > summary").first
                         if summary.count() == 0:
                             print(f"TRACE_ERROR build={build} scheme={scheme}: no details summary")
@@ -292,7 +304,7 @@ def trace_location_summary() -> None:
                           }
                           return {color:s.color,backgroundColor:s.backgroundColor,backgroundImage:s.backgroundImage,chain};
                         }""")
-                        print(f"TRACE build={build} scheme={scheme} url={page.url} root_colorScheme={root_scheme}")
+                        print(f"TRACE build={build} scheme={scheme} url={page.url} root_colorScheme={root_scheme} reducedMotion=reduce stylesheets={json.dumps(loaded_stylesheets)}")
                         print(f"TRACE_SUMMARY build={build} scheme={scheme} color={values['color']} backgroundColor={values['backgroundColor']} backgroundImage={values['backgroundImage']}")
                         print(f"TRACE_ANCESTOR_CHAIN build={build} scheme={scheme} {json.dumps(values['chain'], ensure_ascii=False)}")
                         cdp = context.new_cdp_session(page)
