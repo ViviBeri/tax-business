@@ -105,6 +105,7 @@ selector => {
     const large = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
     const ratio = renderedForeground ? contrast(renderedForeground, background) : null;
     return {
+      selector,
       text: (element.innerText || element.textContent || "").trim().replace(/\s+/g, " ").slice(0, 140),
       color: style.color,
       backgroundColor: style.backgroundColor,
@@ -178,27 +179,13 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
             sample["pixelSampling"] = {"status":"inconclusive","reason":"No rendered text line rectangles"}
             continue
         foreground = _rgb_from_css(sample["color"])
-        target.evaluate("""el => {
-          const hide = node => {
-            node.style.setProperty("color", "transparent", "important");
-            node.style.setProperty("-webkit-text-fill-color", "transparent", "important");
-            node.style.setProperty("text-shadow", "none", "important");
-          };
-          hide(el);
-          for (const child of el.querySelectorAll("*")) hide(child);
-        }""")
+        target.scroll_into_view_if_needed(timeout=15000)
+        target.evaluate("el => el.setAttribute('data-kvb-contrast-pixel-target', 'true')")
+        page.add_style_tag(content='[data-kvb-contrast-pixel-target], [data-kvb-contrast-pixel-target] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }')
         try:
             screenshot = page.screenshot(animations="disabled")
         finally:
-            target.evaluate("""el => {
-              const restore = node => {
-                node.style.removeProperty("color");
-                node.style.removeProperty("-webkit-text-fill-color");
-                node.style.removeProperty("text-shadow");
-              };
-              restore(el);
-              for (const child of el.querySelectorAll("*")) restore(child);
-            }""")
+            target.evaluate("el => el.removeAttribute('data-kvb-contrast-pixel-target')")
         image = Image.open(io.BytesIO(screenshot)).convert("RGB")
         line_evidence = []
         ratios = []
