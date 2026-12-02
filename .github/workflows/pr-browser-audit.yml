@@ -76,6 +76,7 @@ jobs:
         run: python scripts/browser_audit.py
         env:
           KVB_AUDIT_URL: http://127.0.0.1:8000/
+      # The script blocks focused homepage regressions; the all-public-page sweep is report-only.
       - name: Audit homepage contrast in light and dark emulation
         run: python scripts/homepage_contrast_audit.py
         env:
