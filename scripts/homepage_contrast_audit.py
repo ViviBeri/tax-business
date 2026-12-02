@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from playwright.sync_api import sync_playwright
+from PIL import Image
 
 CURRENT_URL = os.environ.get("KVB_AUDIT_URL", "http://127.0.0.1:8000/").rstrip("/") + "/"
 BASELINE_URL = os.environ.get("KVB_BASELINE_URL", "http://127.0.0.1:8001/").rstrip("/") + "/"
@@ -138,6 +139,92 @@ def verify_axe_regression_guard() -> None:
 verify_axe_regression_guard()
 print("PASS: axe regression guard self-test")
 
+def _rgb_from_css(value: str) -> tuple[int, int, int]:
+    match = re.search(r"rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)", value)
+    if not match:
+        raise ValueError(f"Unsupported computed text colour: {value!r}")
+    return tuple(max(0, min(255, round(float(channel)))) for channel in match.groups())
+
+
+def _relative_luminance(rgb: tuple[int, int, int]) -> float:
+    channels = [channel / 255 for channel in rgb]
+    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_ratio(foreground: tuple[int, int, int], background: tuple[int, int, int]) -> float:
+    first, second = _relative_luminance(foreground), _relative_luminance(background)
+    return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+
+
+def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
+    """Measure gradient-backed text against rendered pixels with the text hidden."""
+    seen: dict[str, int] = {}
+    for sample in samples:
+        if not sample.get("backgroundImages"):
+            continue
+        selector = sample["selector"]
+        index = seen.get(selector, 0)
+        seen[selector] = index + 1
+        target = page.locator(selector).nth(index)
+        line_rects = target.evaluate("""el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0).map(r => ({
+            x:r.x, y:r.y, width:r.width, height:r.height
+          }));
+        }""")
+        if not line_rects:
+            sample["pixelSampling"] = {"status":"inconclusive","reason":"No rendered text line rectangles"}
+            continue
+        foreground = _rgb_from_css(sample["color"])
+        target.evaluate("""el => {
+          const hide = node => {
+            node.style.setProperty("color", "transparent", "important");
+            node.style.setProperty("-webkit-text-fill-color", "transparent", "important");
+            node.style.setProperty("text-shadow", "none", "important");
+          };
+          hide(el);
+          for (const child of el.querySelectorAll("*")) hide(child);
+        }""")
+        try:
+            screenshot = page.screenshot(animations="disabled")
+        finally:
+            target.evaluate("""el => {
+              const restore = node => {
+                node.style.removeProperty("color");
+                node.style.removeProperty("-webkit-text-fill-color");
+                node.style.removeProperty("text-shadow");
+              };
+              restore(el);
+              for (const child of el.querySelectorAll("*")) restore(child);
+            }""")
+        image = Image.open(io.BytesIO(screenshot)).convert("RGB")
+        line_evidence = []
+        ratios = []
+        for line_number, rect in enumerate(line_rects, 1):
+            points = []
+            for yf in (0.2, 0.5, 0.8):
+                for xf in (0.1, 0.3, 0.5, 0.7, 0.9):
+                    x = max(0, min(image.width - 1, round(rect["x"] + rect["width"] * xf)))
+                    y = max(0, min(image.height - 1, round(rect["y"] + rect["height"] * yf)))
+                    background = image.getpixel((x, y))
+                    ratio = _contrast_ratio(foreground, background)
+                    ratios.append(ratio)
+                    points.append({"x":x,"y":y,"backgroundRgb":list(background),"contrast":round(ratio,2)})
+            line_evidence.append({"line":line_number,"points":points})
+        sample["estimatedContrast"] = round(min(ratios), 2) if ratios else None
+        sample["contrastEstimateNote"] = "Worst sampled rendered-pixel contrast; target text hidden while preserving rendered backgrounds"
+        sample["pixelSampling"] = {
+            "status":"measured" if ratios else "inconclusive",
+            "method":"viewport screenshot; text transparent; 15 background samples per text line",
+            "foregroundRgb":list(foreground),
+            "worstContrast":sample["estimatedContrast"],
+            "lineSamples":line_evidence,
+        }
+    return samples
+
+
 def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, require_light_scheme: bool) -> dict:
     context = browser.new_context(
         viewport={"width": 390, "height": 844},
@@ -190,6 +277,8 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
           };
         }""")
         samples = page.evaluate(SAMPLE_JS, ", ".join(SAMPLES[PAGE_NAME])) if SAMPLES.get(PAGE_NAME) else []
+        if samples:
+            samples = apply_rendered_pixel_fallback(page, samples)
 
         if capture:
             page.evaluate("window.scrollTo(0, 0)")
