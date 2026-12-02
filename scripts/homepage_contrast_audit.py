@@ -168,6 +168,7 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         index = seen.get(selector, 0)
         seen[selector] = index + 1
         target = page.locator(selector).nth(index)
+        target.scroll_into_view_if_needed(timeout=15000)
         line_rects = target.evaluate("""el => {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -179,7 +180,6 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
             sample["pixelSampling"] = {"status":"inconclusive","reason":"No rendered text line rectangles"}
             continue
         foreground = _rgb_from_css(sample["color"])
-        target.scroll_into_view_if_needed(timeout=15000)
         target.evaluate("el => el.setAttribute('data-kvb-contrast-pixel-target', 'true')")
         page.add_style_tag(content='[data-kvb-contrast-pixel-target], [data-kvb-contrast-pixel-target] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }')
         try:
