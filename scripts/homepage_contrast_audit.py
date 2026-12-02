@@ -178,6 +178,12 @@ if not AXE_PATH.is_file():
 AXE_SOURCE = AXE_PATH.read_text(encoding="utf-8")
 
 failures: list[str] = []
+for css_path in Path(".").rglob("*.css"):
+    if ".git" in css_path.parts or "node_modules" in css_path.parts:
+        continue
+    css_source = css_path.read_text(encoding="utf-8")
+    if re.search(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)", css_source, re.IGNORECASE):
+        failures.append(f"{css_path}: dark prefers-color-scheme block remains")
 for html_path in Path(".").rglob("*.html"):
     if ".git" in html_path.parts:
         continue
@@ -247,15 +253,17 @@ summary = {
     "schemes": ["light", "dark"],
     "runs": len(current_reports),
     "failures": failures,
-    "reportOnlyNewAxeViolations": new_violations,
-    "reportOnlyAxeViolationCount": sum(len(item["axeViolations"]) for item in current_reports),
-    "reportOnlyAxeIncompleteCount": sum(len(item["axeIncomplete"]) for item in current_reports),
+    "newAxeViolations": new_violations,
+    "axeViolationCount": sum(len(item["axeViolations"]) for item in current_reports),
+    "axeIncompleteCount": sum(len(item["axeIncomplete"]) for item in current_reports),
     "reports": current_reports,
 }
 (OUT / "summary.json").write_text(
     json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
     encoding="utf-8",
 )
+if new_violations:
+    failures.extend(new_violations)
 if failures:
     raise SystemExit("FAIL: homepage contrast regression audit\n" + "\n".join(failures))
-print("PASS: approved homepage target selectors meet WCAG AA in both schemes; axe findings and baseline differences are report-only.")
+print("PASS: approved homepage targets meet WCAG AA in both schemes; no new axe violations versus main.")
