@@ -37,7 +37,13 @@ SAMPLE_JS = r"""
 selector => {
   const parse = value => {
     const match = value.match(/rgba?\(([^)]+)\)/i);
-    if (!match) return null;
+    if (!match) {
+      const srgb = value.match(/color\\(srgb\\s+([^)]+)\\)/i);
+      if (!srgb) return null;
+      const parts = srgb[1].trim().split(/\\s+/).map(Number);
+      if (parts.length < 3 || parts.slice(0, 3).some(Number.isNaN)) return null;
+      return {r:parts[0]*255,g:parts[1]*255,b:parts[2]*255,a:parts.length>3?parts[3]:1};
+    }
     const parts = match[1].replace(/\s*\/\s*/g, ",").split(",").map(v => v.trim());
     if (parts.length < 3) return null;
     const channel = v => v.endsWith("%") ? Number(v.slice(0, -1)) * 2.55 : Number(v);
@@ -80,10 +86,16 @@ selector => {
     }
     const style = getComputedStyle(element);
     const foreground = parse(style.color);
-    let background = {r:255,g:255,b:255,a:1};
+    let background = parse(getComputedStyle(document.documentElement).backgroundColor) || {r:255,g:255,b:255,a:1};
+    let backgroundSource = "documentElement";
+    const backgroundImages = [];
     for (const item of chain.slice().reverse()) {
       const bg = parse(item.backgroundColor);
-      if (bg && bg.a > 0) background = composite(bg, background, item.opacity);
+      if (bg && bg.a > 0) {
+        background = composite(bg, background, item.opacity);
+        backgroundSource = item.tag + (item.className ? "." + item.className.trim().replace(/\\s+/g, ".") : "");
+      }
+      if (item.backgroundImage !== "none") backgroundImages.push({tag:item.tag,className:item.className,backgroundImage:item.backgroundImage});
     }
     const effectiveOpacity = chain.reduce((value, item) => value * item.opacity, 1);
     const renderedForeground = foreground ? composite(foreground, background, effectiveOpacity) : null;
@@ -96,9 +108,13 @@ selector => {
       color: style.color,
       backgroundColor: style.backgroundColor,
       backgroundImage: style.backgroundImage,
+      effectiveBackground: background,
+      backgroundSource,
+      backgroundImages,
       effectiveOpacity: Number(effectiveOpacity.toFixed(4)),
       ancestorOpacity: chain.map(({tag,className,opacity}) => ({tag,className,opacity})),
-      estimatedContrast: ratio === null ? null : Number(ratio.toFixed(2)),
+      estimatedContrast: ratio === null || backgroundImages.length ? null : Number(ratio.toFixed(2)),
+      contrastEstimateNote: backgroundImages.length ? "Not calculated: ancestor has a background image/gradient; inspect rendered screenshot." : "DOM ancestor colour compositing estimate",
       requiredContrast: large ? 3 : 4.5
     };
   });
