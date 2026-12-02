@@ -115,11 +115,3 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   flex: 0 0 auto !important;
   white-space: nowrap !important;
 }
-#why-kvb .glass-card .stat-counter {
-  color: #087a53 !important;
-}
-#why-kvb .glass-card h3,
-#why-kvb .glass-card p {
-  color: #172b3d !important;
-  opacity: 1 !important;
-}
