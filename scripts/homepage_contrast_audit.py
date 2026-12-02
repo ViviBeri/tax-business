@@ -177,6 +177,18 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
             x:r.x, y:r.y, width:r.width, height:r.height
           }));
         }""")
+        if line_rects:
+            center_y = sum(rect["y"] + rect["height"] / 2 for rect in line_rects) / len(line_rects)
+            viewport_height = page.evaluate("() => window.innerHeight")
+            page.evaluate("(delta) => window.scrollBy(0, delta)", center_y - viewport_height / 2)
+            page.wait_for_timeout(150)
+            line_rects = target.evaluate("""el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0).map(r => ({
+                x:r.x, y:r.y, width:r.width, height:r.height
+              }));
+            }""")
         if not line_rects:
             sample["pixelSampling"] = {"status":"inconclusive","reason":"No rendered text line rectangles"}
             continue
@@ -191,8 +203,17 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         image = Image.open(io.BytesIO(screenshot)).convert("RGB")
         line_evidence = []
         ratios = []
+        viewport = page.evaluate("() => ({width:window.innerWidth,height:window.innerHeight})")
         for line_number, rect in enumerate(line_rects, 1):
             points = []
+            rect_inside_viewport = (
+                rect["x"] >= 0 and rect["y"] >= 0
+                and rect["x"] + rect["width"] <= viewport["width"]
+                and rect["y"] + rect["height"] <= viewport["height"]
+            )
+            if not rect_inside_viewport:
+                line_evidence.append({"line":line_number,"status":"inconclusive","reason":"Text line remains clipped after centering","rect":rect})
+                continue
             for yf in (0.2, 0.5, 0.8):
                 for xf in (0.1, 0.3, 0.5, 0.7, 0.9):
                     x = round(rect["x"] + rect["width"] * xf)
@@ -208,7 +229,9 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         sample["contrastEstimateNote"] = "Worst sampled rendered-pixel contrast; target text hidden while preserving rendered backgrounds"
         sample["pixelSampling"] = {
             "status":"measured" if ratios else "inconclusive",
-            "method":"centered viewport screenshot; text transparent; up to 15 in-bounds background samples per text line",
+            "method":"viewport screenshot after centering text lines; clipped lines excluded; text transparent; up to 15 background samples per line",
+            "viewport":viewport,
+            "lineRects":line_rects,
             "foregroundRgb":list(foreground),
             "worstContrast":sample["estimatedContrast"],
             "lineSamples":line_evidence,
