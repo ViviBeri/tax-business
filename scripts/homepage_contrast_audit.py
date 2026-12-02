@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Compare WCAG contrast on the hotfix pages against main in light/dark emulation."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from urllib.parse import urljoin
+
+from playwright.sync_api import sync_playwright
+
+CURRENT_URL = os.environ.get("KVB_AUDIT_URL", "http://127.0.0.1:8000/").rstrip("/") + "/"
+BASELINE_URL = os.environ.get("KVB_BASELINE_URL", "http://127.0.0.1:8001/").rstrip("/") + "/"
+AXE_PATH = Path("node_modules/axe-core/axe.min.js")
+OUT = Path("contrast-audit")
+OUT.mkdir(parents=True, exist_ok=True)
+
+PAGES = (
+    ("english-home", ""),
+    ("tamil-home", "ta/"),
+    ("calculator", "tools/gst-calculator.html"),
+)
+SAMPLES = {
+    "english-home": (".glass-card h3", ".glass-card p", ".timeline-steps .step h3",
+                     ".timeline-steps .step p", ".proof-strip .proof-chip", "#business .chips > *"),
+    "tamil-home": (".glass-card h3", ".glass-card p", ".timeline-steps .step h3",
+                   ".timeline-steps .step p", ".proof-strip .proof-chip", "#business .chips > *"),
+    "calculator": (".tool-page h1", ".tool-page p", ".calculator label", ".calculator .result"),
+}
+
+SAMPLE_JS = r"""
+selector => {
+  const parse = value => {
+    const match = value.match(/rgba?\(([^)]+)\)/i);
+    if (!match) return null;
+    const parts = match[1].replace(/\s*\/\s*/g, ",").split(",").map(v => v.trim());
+    if (parts.length < 3) return null;
+    const channel = v => v.endsWith("%") ? Number(v.slice(0, -1)) * 2.55 : Number(v);
+    return {
+      r: channel(parts[0]), g: channel(parts[1]), b: channel(parts[2]),
+      a: parts.length > 3 ? (parts[3].endsWith("%") ? Number(parts[3].slice(0, -1)) / 100 : Number(parts[3])) : 1
+    };
+  };
+  const composite = (front, back, opacity = 1) => {
+    const a = Math.max(0, Math.min(1, front.a * opacity));
+    return {
+      r: front.r * a + back.r * (1 - a),
+      g: front.g * a + back.g * (1 - a),
+      b: front.b * a + back.b * (1 - a),
+      a: 1
+    };
+  };
+  const luminance = c => {
+    const linear = v => {
+      const x = v / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+  };
+  const contrast = (a, b) => {
+    const x = luminance(a), y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  return [...document.querySelectorAll(selector)].map(element => {
+    const chain = [];
+    for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      chain.push({
+        tag: node.tagName.toLowerCase(),
+        className: typeof node.className === "string" ? node.className : "",
+        opacity: Number(style.opacity),
+        backgroundColor: style.backgroundColor,
+        backgroundImage: style.backgroundImage
+      });
+    }
+    const style = getComputedStyle(element);
+    const foreground = parse(style.color);
+    let background = {r:255,g:255,b:255,a:1};
+    for (const item of chain.slice().reverse()) {
+      const bg = parse(item.backgroundColor);
+      if (bg && bg.a > 0) background = composite(bg, background, item.opacity);
+    }
+    const effectiveOpacity = chain.reduce((value, item) => value * item.opacity, 1);
+    const renderedForeground = foreground ? composite(foreground, background, effectiveOpacity) : null;
+    const fontSize = Number.parseFloat(style.fontSize);
+    const fontWeight = Number.parseInt(style.fontWeight, 10) || 400;
+    const large = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
+    const ratio = renderedForeground ? contrast(renderedForeground, background) : null;
+    return {
+      text: (element.innerText || element.textContent || "").trim().replace(/\s+/g, " ").slice(0, 140),
+      color: style.color,
+      backgroundColor: style.backgroundColor,
+      backgroundImage: style.backgroundImage,
+      effectiveOpacity: Number(effectiveOpacity.toFixed(4)),
+      ancestorOpacity: chain.map(({tag,className,opacity}) => ({tag,className,opacity})),
+      estimatedContrast: ratio === null ? null : Number(ratio.toFixed(2)),
+      requiredContrast: large ? 3 : 4.5
+    };
+  });
+}
+"""
+
+def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, require_light_scheme: bool) -> dict:
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        screen={"width": 390, "height": 844},
+        device_scale_factor=1,
+        is_mobile=True,
+        has_touch=True,
+        color_scheme=scheme,
+        reduced_motion="no-preference",
+    )
+    page = context.new_page()
+    try:
+        url = urljoin(base_url, route)
+        response = page.goto(url, wait_until="networkidle", timeout=90000)
+        if response is None or response.status >= 400:
+            raise RuntimeError(f"{url} returned {response.status if response else 'no response'}")
+
+        for selector in SAMPLES[PAGE_NAME]:
+            locator = page.locator(selector)
+            for index in range(locator.count()):
+                locator.nth(index).scroll_into_view_if_needed(timeout=15000)
+                page.wait_for_timeout(550)
+
+        meta = page.locator('meta[name="color-scheme"]').get_attribute("content")
+        css_scheme = page.locator("html").evaluate("el => getComputedStyle(el).colorScheme")
+        if require_light_scheme and (meta != "light" or css_scheme != "light"):
+            raise RuntimeError(f"{PAGE_NAME}-{scheme}: expected light color scheme, meta={meta!r}, css={css_scheme!r}")
+
+        page.add_script_tag(content=AXE_SOURCE)
+        axe = page.evaluate("""async () => {
+          const result = await axe.run(document, {
+            runOnly: {type: "rule", values: ["color-contrast"]}
+          });
+          return {
+            violations: result.violations.map(v => ({
+              id: v.id,
+              nodes: v.nodes.map(n => ({target: n.target, summary: n.failureSummary}))
+            })),
+            incomplete: result.incomplete.map(v => ({
+              id: v.id,
+              nodes: v.nodes.map(n => ({target: n.target, summary: n.failureSummary}))
+            }))
+          };
+        }""")
+        samples = page.evaluate(SAMPLE_JS, ", ".join(SAMPLES[PAGE_NAME]))
+
+        if capture:
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(700)
+            page.screenshot(
+                path=str(OUT / f"{PAGE_NAME}-{scheme}-390px.png"),
+                full_page=True,
+                animations="disabled",
+            )
+
+        return {
+            "page": PAGE_NAME,
+            "route": route,
+            "scheme": scheme,
+            "url": page.url,
+            "viewport": {"width": 390, "height": 844},
+            "metaColorScheme": meta,
+            "computedColorScheme": css_scheme,
+            "axeViolations": axe["violations"],
+            "axeIncomplete": axe["incomplete"],
+            "samples": samples,
+        }
+    finally:
+        context.close()
+
+if not AXE_PATH.is_file():
+    raise SystemExit("FAIL: axe-core missing; install axe-core@4.10.3 first")
+
+failures: list[str] = []
+new_violations: list[str] = []
+current_reports: list[dict] = []
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch()
+    for PAGE_NAME, route in PAGES:
+        for scheme in ("light", "dark"):
+            baseline = audit_page(browser, BASELINE_URL, route, scheme, capture=False, require_light_scheme=False)
+            current = audit_page(browser, CURRENT_URL, route, scheme, capture=True, require_light_scheme=True)
+            current_reports.append(current)
+
+            baseline_keys = {
+                (item["id"], tuple(node["target"]))
+                for item in baseline["axeViolations"]
+                for node in item["nodes"]
+            }
+            current_keys = {
+                (item["id"], tuple(node["target"]))
+                for item in current["axeViolations"]
+                for node in item["nodes"]
+            }
+            for key in sorted(current_keys - baseline_keys):
+                new_violations.append(f"{PAGE_NAME}-{scheme}: new axe violation {key}")
+
+            if current["axeViolations"]:
+                for item in current["axeViolations"]:
+                    for node in item["nodes"]:
+                        failures.append(
+                            f"{PAGE_NAME}-{scheme}: {item['id']} {node['target']}: {node['summary']}"
+                        )
+
+            for sample in current["samples"]:
+                if sample["estimatedContrast"] is None:
+                    failures.append(f"{PAGE_NAME}-{scheme}: unable to calculate sample contrast: {sample['text']}")
+                elif sample["estimatedContrast"] + 0.01 < sample["requiredContrast"]:
+                    failures.append(
+                        f"{PAGE_NAME}-{scheme}: sample contrast {sample['estimatedContrast']}:1 "
+                        f"< {sample['requiredContrast']}:1 for {sample['text']!r}"
+                    )
+
+            report_path = OUT / f"{PAGE_NAME}-{scheme}.json"
+            report_path.write_text(
+                json.dumps({"baseline": baseline, "current": current}, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            print(
+                f"{PAGE_NAME}-{scheme}: baseline_violations={len(baseline_keys)} "
+                f"current_violations={len(current_keys)} sampled_elements={len(current['samples'])}"
+            )
+    browser.close()
+
+if new_violations:
+    failures.extend(new_violations)
+
+summary = {
+    "pages": len(PAGES),
+    "schemes": ["light", "dark"],
+    "runs": len(current_reports),
+    "failures": failures,
+    "reports": current_reports,
+}
+(OUT / "summary.json").write_text(
+    json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+    encoding="utf-8",
+)
+if failures:
+    raise SystemExit("FAIL: homepage contrast regression audit\n" + "\n".join(failures))
+print("PASS: zero contrast violations on English home, Tamil home and calculator in light/dark emulation; no new axe violations versus main.")
