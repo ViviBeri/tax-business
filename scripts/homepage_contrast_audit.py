@@ -168,7 +168,8 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         index = seen.get(selector, 0)
         seen[selector] = index + 1
         target = page.locator(selector).nth(index)
-        target.scroll_into_view_if_needed(timeout=15000)
+        target.evaluate("el => el.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'})")
+        page.wait_for_timeout(120)
         line_rects = target.evaluate("""el => {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -183,6 +184,7 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         target.evaluate("el => el.setAttribute('data-kvb-contrast-pixel-target', 'true')")
         page.add_style_tag(content='[data-kvb-contrast-pixel-target], [data-kvb-contrast-pixel-target] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }')
         try:
+            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
             screenshot = page.screenshot(animations="disabled")
         finally:
             target.evaluate("el => el.removeAttribute('data-kvb-contrast-pixel-target')")
@@ -193,8 +195,10 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
             points = []
             for yf in (0.2, 0.5, 0.8):
                 for xf in (0.1, 0.3, 0.5, 0.7, 0.9):
-                    x = max(0, min(image.width - 1, round(rect["x"] + rect["width"] * xf)))
-                    y = max(0, min(image.height - 1, round(rect["y"] + rect["height"] * yf)))
+                    x = round(rect["x"] + rect["width"] * xf)
+                    y = round(rect["y"] + rect["height"] * yf)
+                    if x < 0 or y < 0 or x >= image.width or y >= image.height:
+                        continue
                     background = image.getpixel((x, y))
                     ratio = _contrast_ratio(foreground, background)
                     ratios.append(ratio)
@@ -204,7 +208,7 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         sample["contrastEstimateNote"] = "Worst sampled rendered-pixel contrast; target text hidden while preserving rendered backgrounds"
         sample["pixelSampling"] = {
             "status":"measured" if ratios else "inconclusive",
-            "method":"viewport screenshot; text transparent; 15 background samples per text line",
+            "method":"centered viewport screenshot; text transparent; up to 15 in-bounds background samples per text line",
             "foregroundRgb":list(foreground),
             "worstContrast":sample["estimatedContrast"],
             "lineSamples":line_evidence,
