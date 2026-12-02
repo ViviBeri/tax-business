@@ -298,6 +298,12 @@ if not AXE_PATH.is_file():
     raise SystemExit("FAIL: axe-core missing; install axe-core@4.10.3 first")
 AXE_SOURCE = AXE_PATH.read_text(encoding="utf-8")
 
+def resolve_local_asset(base: Path, href: str) -> Path:
+    """Resolve root-relative and document-relative local asset references."""
+    candidate = Path(".") / href.lstrip("/") if href.startswith("/") else base / href
+    return candidate.resolve()
+
+
 class StylesheetLinks(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -318,7 +324,7 @@ def linked_stylesheet_paths() -> set[Path]:
         parser = StylesheetLinks()
         parser.feed(html_path.read_text(encoding="utf-8"))
         for href in parser.hrefs:
-            candidate = (html_path.parent / href).resolve()
+            candidate = resolve_local_asset(html_path.parent, href)
             try:
                 relative = candidate.relative_to(Path(".").resolve())
             except ValueError:
@@ -359,12 +365,12 @@ def scan_literal_tokens() -> list[str]:
             parser = StylesheetLinks()
             parser.feed(source)
             for href in parser.hrefs:
-                css_path = (resolved.parent / href).resolve()
+                css_path = resolve_local_asset(resolved.parent, href)
                 if css_path.is_file() and css_path.suffix.lower() == ".css":
                     queue.append(css_path)
         elif resolved.suffix.lower() == ".css":
             for match in re.finditer(r"""@import\s+(?:url\()?["']?([^"')\s;]+)""", source, re.IGNORECASE):
-                imported = (resolved.parent / match.group(1)).resolve()
+                imported = resolve_local_asset(resolved.parent, match.group(1))
                 if imported.is_file() and imported.suffix.lower() == ".css":
                     queue.append(imported)
     print(f"LITERAL_SCAN_FILES {len(scanned)}")
