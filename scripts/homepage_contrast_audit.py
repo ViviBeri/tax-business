@@ -38,9 +38,9 @@ selector => {
   const parse = value => {
     const match = value.match(/rgba?\(([^)]+)\)/i);
     if (!match) {
-      const srgb = value.match(/color\\(srgb\\s+([^)]+)\\)/i);
+      const srgb = value.match(/color\(srgb\s+([^)]+)\\)/i);
       if (!srgb) return null;
-      const parts = srgb[1].trim().split(/\\s+/).map(Number);
+      const parts = srgb[1].trim().split(/\s+/).map(Number);
       if (parts.length < 3 || parts.slice(0, 3).some(Number.isNaN)) return null;
       return {r:parts[0]*255,g:parts[1]*255,b:parts[2]*255,a:parts.length>3?parts[3]:1};
     }
@@ -93,7 +93,7 @@ selector => {
       const bg = parse(item.backgroundColor);
       if (bg && bg.a > 0) {
         background = composite(bg, background, item.opacity);
-        backgroundSource = item.tag + (item.className ? "." + item.className.trim().replace(/\\s+/g, ".") : "");
+        backgroundSource = item.tag + (item.className ? "." + item.className.trim().replace(/\s+/g, ".") : "");
       }
       if (item.backgroundImage !== "none") backgroundImages.push({tag:item.tag,className:item.className,backgroundImage:item.backgroundImage});
     }
