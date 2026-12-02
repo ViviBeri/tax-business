@@ -326,7 +326,7 @@ def write_step_summary(heading: str, body: str) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with Path(summary_path).open("a", encoding="utf-8") as stream:
-            stream.write(f"## {heading}\\n\\n{body}\\n\\n")
+            stream.write(f"## {heading}\n\n{body}\n\n")
 
 
 if __name__ == "__main__" and "--trace-only" in os.sys.argv:
@@ -337,11 +337,11 @@ if __name__ == "__main__" and "--trace-only" in os.sys.argv:
     (OUT / "trace.log").write_text(trace_text, encoding="utf-8")
     (OUT / "trace.json").write_text(
         json.dumps({"route": os.environ.get("KVB_TRACE_ROUTE", "locations/gst-registration-chidambaram.html"),
-                    "output": trace_text}, ensure_ascii=False, indent=2) + "\\n",
+                    "output": trace_text}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     write_step_summary("Location summary style trace",
-                       "Full trace is retained in the `kvb-homepage-contrast-audit` artifact as `trace.log` and `trace.json`.\\n\\n```text\\n" + trace_text + "```")
+                       "Full trace is retained in the `kvb-homepage-contrast-audit` artifact as `trace.log` and `trace.json`.\n\n```text\n" + trace_text + "```")
     print(trace_text, end="")
     raise SystemExit(0)
 
@@ -356,12 +356,12 @@ literal_summary = {"filesScanned": next((int(line.split()[-1]) for line in liter
                                          if line.startswith("LITERAL_SCAN_FILES ")), None),
                    "hitCount": len(literal_hits), "hits": literal_hits}
 (OUT / "literal-scan.json").write_text(
-    json.dumps(literal_summary, ensure_ascii=False, indent=2) + "\\n",
+    json.dumps(literal_summary, ensure_ascii=False, indent=2) + "\n",
     encoding="utf-8",
 )
 write_step_summary("Literal token scan",
-                   f"Files scanned: {literal_summary['filesScanned']}\\n\\nHits: {len(literal_hits)}\\n\\n" +
-                   "```text\\n" + "\\n".join(literal_hits) + "\\n```")
+                   f"Files scanned: {literal_summary['filesScanned']}\n\nHits: {len(literal_hits)}\n\n" +
+                   "```text\n" + "\n".join(literal_hits) + "\n```")
 print(literal_text, end="")
 for css_path in sorted(linked_stylesheet_paths()):
     css_source = css_path.read_text(encoding="utf-8")
