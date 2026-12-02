@@ -173,6 +173,7 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
 
 if not AXE_PATH.is_file():
     raise SystemExit("FAIL: axe-core missing; install axe-core@4.10.3 first")
+AXE_SOURCE = AXE_PATH.read_text(encoding="utf-8")
 
 failures: list[str] = []
 for html_path in Path(".").rglob("*.html"):
