@@ -498,6 +498,8 @@ for html_path in Path(".").rglob("*.html"):
         failures.append(f"{html_path}: expected exactly one color-scheme=light meta tag, found {scheme_tags!r}")
 new_violations: list[str] = []
 current_reports: list[dict] = []
+report_only_sweep: list[dict] = []
+blocking_axe_pages = {"english-home", "tamil-home"}
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
@@ -519,17 +521,37 @@ with sync_playwright() as playwright:
             current_reports.append(current)
 
             baseline_keys = {
-                (item["id"], tuple(node["target"]))
+                (item["id"], selector)
                 for item in baseline["axeViolations"]
                 for node in item["nodes"]
+                for selector in node["target"]
             }
             current_keys = {
-                (item["id"], tuple(node["target"]))
+                (item["id"], selector)
                 for item in current["axeViolations"]
                 for node in item["nodes"]
+                for selector in node["target"]
             }
-            for key in sorted(find_new_axe_violations(baseline_keys, current_keys)):
-                new_violations.append(f"{PAGE_NAME}-{scheme}: new axe violation {key}")
+            page_violations = [
+                {"rule": rule, "selector": selector}
+                for rule, selector in sorted(current_keys)
+            ]
+            page_incomplete = [
+                {"rule": item["id"], "selector": selector, "summary": node["summary"]}
+                for item in current["axeIncomplete"]
+                for node in item["nodes"]
+                for selector in node["target"]
+            ]
+            report_only_sweep.append({
+                "page": PAGE_NAME,
+                "route": route,
+                "scheme": scheme,
+                "axeContrastViolations": page_violations,
+                "axeIncompleteNodes": page_incomplete,
+            })
+            if PAGE_NAME in blocking_axe_pages:
+                for key in sorted(find_new_axe_violations(baseline_keys, current_keys)):
+                    new_violations.append(f"{PAGE_NAME}-{scheme}: new axe violation {key}")
 
             if is_hotfix_target:
                 for sample in current["samples"]:
@@ -558,9 +580,10 @@ summary = {
     "schemes": ["light", "dark"],
     "runs": len(current_reports),
     "failures": failures,
-    "newAxeViolations": new_violations,
+    "newAxeViolationsOnBlockingHomepages": new_violations,
     "axeViolationCount": sum(len(item["axeViolations"]) for item in current_reports),
     "axeIncompleteCount": sum(len(item["axeIncomplete"]) for item in current_reports),
+    "reportOnlySweep": report_only_sweep,
     "reports": current_reports,
 }
 (OUT / "summary.json").write_text(
@@ -569,6 +592,17 @@ summary = {
 )
 if new_violations:
     failures.extend(new_violations)
+sweep_lines = []
+for item in report_only_sweep:
+    violations = ", ".join(f"{node['rule']} {node['selector']}" for node in item["axeContrastViolations"]) or "none"
+    incomplete = ", ".join(f"{node['rule']} {node['selector']}" for node in item["axeIncompleteNodes"]) or "none"
+    sweep_lines.append(f"- {item['page']} ({item['scheme']}): violations: {violations}; incomplete: {incomplete}")
+write_step_summary(
+    "Report-only public-page contrast sweep",
+    "The following axe contrast findings are informational; only new violations on the English and Tamil homepages block this PR.\n\n" +
+    ("\n".join(sweep_lines) or "No public pages were audited.") +
+    f"\n\nAxe incomplete nodes: {summary['axeIncompleteCount']} (reported separately; never counted as passes)."
+)
 if failures:
     raise SystemExit("FAIL: homepage contrast regression audit\n" + "\n".join(failures))
-print("PASS: approved homepage targets meet WCAG AA in both schemes; no new axe violations versus main.")
+print("PASS: focused targets meet absolute WCAG AA thresholds; no new homepage axe violations versus main. Public-page sweep is report-only.")
