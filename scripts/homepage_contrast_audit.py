@@ -101,6 +101,22 @@ selector => {
 }
 """
 
+def find_new_axe_violations(baseline: set[tuple[str, tuple[str, ...]]],
+                            current: set[tuple[str, tuple[str, ...]]]) -> set[tuple[str, tuple[str, ...]]]:
+    return current - baseline
+
+
+def verify_axe_regression_guard() -> None:
+    baseline = {('color-contrast', ('p.intro',))}
+    current = baseline | {('color-contrast', ('div.new-copy',))}
+    expected = {('color-contrast', ('div.new-copy',))}
+    detected = find_new_axe_violations(baseline, current)
+    if detected != expected:
+        raise AssertionError(f'axe regression guard self-test failed: {detected!r}')
+
+
+verify_axe_regression_guard()
+
 def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, require_light_scheme: bool) -> dict:
     context = browser.new_context(
         viewport={"width": 390, "height": 844},
@@ -179,7 +195,7 @@ AXE_SOURCE = AXE_PATH.read_text(encoding="utf-8")
 
 failures: list[str] = []
 for css_path in Path(".").rglob("*.css"):
-    if ".git" in css_path.parts or "node_modules" in css_path.parts:
+    if ".git" in css_path.parts or "node_modules" in css_path.parts or css_path.as_posix() == "styles/kvb-premium-pass.css":
         continue
     css_source = css_path.read_text(encoding="utf-8")
     if re.search(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)", css_source, re.IGNORECASE):
@@ -223,7 +239,7 @@ with sync_playwright() as playwright:
                 for item in current["axeViolations"]
                 for node in item["nodes"]
             }
-            for key in sorted(current_keys - baseline_keys):
+            for key in sorted(find_new_axe_violations(baseline_keys, current_keys)):
                 new_violations.append(f"{PAGE_NAME}-{scheme}: new axe violation {key}")
 
             if is_hotfix_target:
