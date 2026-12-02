@@ -125,7 +125,8 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
                 locator.nth(index).scroll_into_view_if_needed(timeout=15000)
                 page.wait_for_timeout(550)
 
-        meta = page.locator('meta[name="color-scheme"]').get_attribute("content")
+        meta_locator = page.locator('meta[name="color-scheme"]')
+        meta = meta_locator.first.get_attribute("content") if meta_locator.count() else None
         css_scheme = page.locator("html").evaluate("el => getComputedStyle(el).colorScheme")
         if require_light_scheme and (meta != "light" or css_scheme != "light"):
             raise RuntimeError(f"{PAGE_NAME}-{scheme}: expected light color scheme, meta={meta!r}, css={css_scheme!r}")
