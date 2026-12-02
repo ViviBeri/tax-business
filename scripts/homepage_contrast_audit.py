@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import contextlib
+import io
 from html.parser import HTMLParser
 import os
 import re
@@ -320,12 +322,47 @@ def trace_location_summary() -> None:
             browser.close()
 
 
+def write_step_summary(heading: str, body: str) -> None:
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with Path(summary_path).open("a", encoding="utf-8") as stream:
+            stream.write(f"## {heading}\\n\\n{body}\\n\\n")
+
+
 if __name__ == "__main__" and "--trace-only" in os.sys.argv:
-    trace_location_summary()
+    trace_output = io.StringIO()
+    with contextlib.redirect_stdout(trace_output):
+        trace_location_summary()
+    trace_text = trace_output.getvalue()
+    (OUT / "trace.log").write_text(trace_text, encoding="utf-8")
+    (OUT / "trace.json").write_text(
+        json.dumps({"route": os.environ.get("KVB_TRACE_ROUTE", "locations/gst-registration-chidambaram.html"),
+                    "output": trace_text}, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8",
+    )
+    write_step_summary("Location summary style trace",
+                       "Full trace is retained in the `kvb-homepage-contrast-audit` artifact as `trace.log` and `trace.json`.\\n\\n```text\\n" + trace_text + "```")
+    print(trace_text, end="")
     raise SystemExit(0)
 
 
-failures: list[str] = scan_literal_tokens()
+literal_output = io.StringIO()
+with contextlib.redirect_stdout(literal_output):
+    failures: list[str] = scan_literal_tokens()
+literal_text = literal_output.getvalue()
+(OUT / "literal-scan.txt").write_text(literal_text, encoding="utf-8")
+literal_hits = [line for line in literal_text.splitlines() if line.startswith("LITERAL_HIT ")]
+literal_summary = {"filesScanned": next((int(line.split()[-1]) for line in literal_text.splitlines()
+                                         if line.startswith("LITERAL_SCAN_FILES ")), None),
+                   "hitCount": len(literal_hits), "hits": literal_hits}
+(OUT / "literal-scan.json").write_text(
+    json.dumps(literal_summary, ensure_ascii=False, indent=2) + "\\n",
+    encoding="utf-8",
+)
+write_step_summary("Literal token scan",
+                   f"Files scanned: {literal_summary['filesScanned']}\\n\\nHits: {len(literal_hits)}\\n\\n" +
+                   "```text\\n" + "\\n".join(literal_hits) + "\\n```")
+print(literal_text, end="")
 for css_path in sorted(linked_stylesheet_paths()):
     css_source = css_path.read_text(encoding="utf-8")
     if re.search(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)", css_source, re.IGNORECASE):
