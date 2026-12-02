@@ -16,11 +16,11 @@ AXE_PATH = Path("node_modules/axe-core/axe.min.js")
 OUT = Path("contrast-audit")
 OUT.mkdir(parents=True, exist_ok=True)
 
-PAGES = (
-    ("english-home", ""),
-    ("tamil-home", "ta/"),
-    ("calculator", "tools/gst-calculator.html"),
-)
+TARGET_ROUTES = {
+    "": "english-home",
+    "ta/": "tamil-home",
+    "tools/gst-calculator.html": "calculator",
+}
 SAMPLES = {
     "english-home": (".glass-card h3", ".glass-card p", ".timeline-steps .step h3",
                      ".timeline-steps .step p", ".proof-strip .proof-chip", "#business .chips > *"),
@@ -114,11 +114,12 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
     page = context.new_page()
     try:
         url = urljoin(base_url, route)
-        response = page.goto(url, wait_until="networkidle", timeout=90000)
+        response = page.goto(url, wait_until="domcontentloaded", timeout=90000)
         if response is None or response.status >= 400:
             raise RuntimeError(f"{url} returned {response.status if response else 'no response'}")
+        page.wait_for_timeout(250)
 
-        for selector in SAMPLES[PAGE_NAME]:
+        for selector in SAMPLES.get(PAGE_NAME, ()):
             locator = page.locator(selector)
             for index in range(locator.count()):
                 locator.nth(index).scroll_into_view_if_needed(timeout=15000)
@@ -145,7 +146,7 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
             }))
           };
         }""")
-        samples = page.evaluate(SAMPLE_JS, ", ".join(SAMPLES[PAGE_NAME]))
+        samples = page.evaluate(SAMPLE_JS, ", ".join(SAMPLES[PAGE_NAME])) if SAMPLES.get(PAGE_NAME) else []
 
         if capture:
             page.evaluate("window.scrollTo(0, 0)")
@@ -194,10 +195,21 @@ current_reports: list[dict] = []
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
-    for PAGE_NAME, route in PAGES:
+    public_pages = []
+    for html_path in sorted(Path(".").rglob("*.html")):
+        if ".git" in html_path.parts or "node_modules" in html_path.parts or "admin" in html_path.parts:
+            continue
+        route = "" if html_path.as_posix() == "index.html" else (
+            "ta/" if html_path.as_posix() == "ta/index.html" else html_path.as_posix()
+        )
+        page_name = TARGET_ROUTES.get(route, route.replace("/", "-").replace(".html", ""))
+        public_pages.append((page_name, route))
+
+    for PAGE_NAME, route in public_pages:
+        is_hotfix_target = PAGE_NAME in SAMPLES
         for scheme in ("light", "dark"):
             baseline = audit_page(browser, BASELINE_URL, route, scheme, capture=False, require_light_scheme=False)
-            current = audit_page(browser, CURRENT_URL, route, scheme, capture=True, require_light_scheme=True)
+            current = audit_page(browser, CURRENT_URL, route, scheme, capture=is_hotfix_target, require_light_scheme=True)
             current_reports.append(current)
 
             baseline_keys = {
@@ -213,27 +225,29 @@ with sync_playwright() as playwright:
             for key in sorted(current_keys - baseline_keys):
                 new_violations.append(f"{PAGE_NAME}-{scheme}: new axe violation {key}")
 
-            if current["axeViolations"]:
+            if is_hotfix_target and current["axeViolations"]:
                 for item in current["axeViolations"]:
                     for node in item["nodes"]:
                         failures.append(
                             f"{PAGE_NAME}-{scheme}: {item['id']} {node['target']}: {node['summary']}"
                         )
 
-            for sample in current["samples"]:
-                if sample["estimatedContrast"] is None:
-                    failures.append(f"{PAGE_NAME}-{scheme}: unable to calculate sample contrast: {sample['text']}")
-                elif sample["estimatedContrast"] + 0.01 < sample["requiredContrast"]:
-                    failures.append(
-                        f"{PAGE_NAME}-{scheme}: sample contrast {sample['estimatedContrast']}:1 "
-                        f"< {sample['requiredContrast']}:1 for {sample['text']!r}"
-                    )
+            if is_hotfix_target:
+                for sample in current["samples"]:
+                    if sample["estimatedContrast"] is None:
+                        failures.append(f"{PAGE_NAME}-{scheme}: unable to calculate sample contrast: {sample['text']}")
+                    elif sample["estimatedContrast"] + 0.01 < sample["requiredContrast"]:
+                        failures.append(
+                            f"{PAGE_NAME}-{scheme}: sample contrast {sample['estimatedContrast']}:1 "
+                            f"< {sample['requiredContrast']}:1 for {sample['text']!r}"
+                        )
 
-            report_path = OUT / f"{PAGE_NAME}-{scheme}.json"
-            report_path.write_text(
-                json.dumps({"baseline": baseline, "current": current}, ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
+            if is_hotfix_target:
+                report_path = OUT / f"{PAGE_NAME}-{scheme}.json"
+                report_path.write_text(
+                    json.dumps({"baseline": baseline, "current": current}, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
             print(
                 f"{PAGE_NAME}-{scheme}: baseline_violations={len(baseline_keys)} "
                 f"current_violations={len(current_keys)} sampled_elements={len(current['samples'])}"
@@ -244,7 +258,7 @@ if new_violations:
     failures.extend(new_violations)
 
 summary = {
-    "pages": len(PAGES),
+    "pages": len(public_pages),
     "schemes": ["light", "dark"],
     "runs": len(current_reports),
     "failures": failures,
@@ -256,4 +270,4 @@ summary = {
 )
 if failures:
     raise SystemExit("FAIL: homepage contrast regression audit\n" + "\n".join(failures))
-print("PASS: zero contrast violations on English home, Tamil home and calculator in light/dark emulation; no new axe violations versus main.")
+print("PASS: zero contrast violations on English home, Tamil home and calculator in light/dark emulation; no new axe violations across public HTML pages versus main.")
