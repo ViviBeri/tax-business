@@ -38,7 +38,7 @@ selector => {
   const parse = value => {
     const match = value.match(/rgba?\(([^)]+)\)/i);
     if (!match) {
-      const srgb = value.match(/color\(srgb\s+([^)]+)\\)/i);
+      const srgb = value.match(/color\(srgb\s+([^)]+)\)/i);
       if (!srgb) return null;
       const parts = srgb[1].trim().split(/\s+/).map(Number);
       if (parts.length < 3 || parts.slice(0, 3).some(Number.isNaN)) return null;
