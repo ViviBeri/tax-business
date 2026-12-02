@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """KVB ENTERPRISES site generator. Usage: python3 _builder/build.py
 Edit _builder/prices.json (e.g. {"gst": "999"}) then rebuild. Empty price = "Get a quote"."""
-import os, sys, glob, html, json, datetime, urllib.parse as U
+import os, sys, glob, html, json, datetime, re, urllib.parse as U
 
 B = os.path.dirname(os.path.abspath(__file__))
 O = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(B)
@@ -568,6 +568,35 @@ def L(s):
         return m.get(s, s)
     return s
 
+def normalize_color_scheme_metadata():
+    """Set one explicit light color-scheme meta tag on every HTML page/template."""
+    for root, dirs, files in os.walk(O):
+        dirs[:] = [directory for directory in dirs if directory != ".git"]
+        for filename in files:
+            if not filename.lower().endswith(".html"):
+                continue
+            path = os.path.join(root, filename)
+            with open(path, encoding="utf-8") as source_file:
+                source = source_file.read()
+            source = re.sub(
+                r'<meta\s+name="color-scheme"[^>]*>',
+                "",
+                source,
+                flags=re.IGNORECASE,
+            )
+            source, count = re.subn(
+                r'(<meta\s+name="viewport"[^>]*>)',
+                r'\1<meta name="color-scheme" content="light">',
+                source,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+            if count != 1:
+                raise SystemExit(f"Viewport metadata missing; cannot set color scheme: {path}")
+            with open(path, "w", encoding="utf-8", newline="") as output_file:
+                output_file.write(source)
+
+
 def main():
     """Generate every page and both sitemap files into the output directory."""
     global LANG
@@ -588,6 +617,7 @@ def main():
     # Sitemap
     w("sitemap.xml", sitemap())
     w("sitemap.txt", "\n".join(f"{S}/{u}" for u, _ in sitemap_urls()) + "\n")
+    normalize_color_scheme_metadata()
 
 if __name__ == "__main__":
     main()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -174,6 +175,13 @@ if not AXE_PATH.is_file():
     raise SystemExit("FAIL: axe-core missing; install axe-core@4.10.3 first")
 
 failures: list[str] = []
+for html_path in Path(".").rglob("*.html"):
+    if ".git" in html_path.parts:
+        continue
+    html_source = html_path.read_text(encoding="utf-8")
+    scheme_tags = re.findall(r'<meta\s+name="color-scheme"\s+content="([^"]+)"', html_source, re.IGNORECASE)
+    if scheme_tags != ["light"]:
+        failures.append(f"{html_path}: expected exactly one color-scheme=light meta tag, found {scheme_tags!r}")
 new_violations: list[str] = []
 current_reports: list[dict] = []
 
