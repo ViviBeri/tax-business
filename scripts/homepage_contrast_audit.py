@@ -176,6 +176,12 @@ if not AXE_PATH.is_file():
 AXE_SOURCE = AXE_PATH.read_text(encoding="utf-8")
 
 failures: list[str] = []
+for css_path in Path(".").rglob("*.css"):
+    if ".git" in css_path.parts or "node_modules" in css_path.parts:
+        continue
+    css_source = css_path.read_text(encoding="utf-8")
+    if re.search(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)", css_source, re.IGNORECASE):
+        failures.append(f"{css_path}: dark prefers-color-scheme block remains")
 for html_path in Path(".").rglob("*.html"):
     if ".git" in html_path.parts:
         continue

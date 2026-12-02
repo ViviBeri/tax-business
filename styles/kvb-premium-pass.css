@@ -216,23 +216,7 @@ body { background: var(--kvb-premium-paper); color: var(--kvb-premium-ink); }
   .hero .btn,#services .tile { transition: none; }
   .hero .btn:hover,#services .tile:hover { transform: none; }
 }
-@media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; }
-  body { background: #101a17; color: #edf5ef; }
-  .topbar { background: rgba(13,29,24,.97); border-color: #30443a; }
-  .brand,.topbar nav a { color: #edf5ef; }
-  #services,#about,#tools,.faq { background: #101a17; }
-  .section-head h2,#about h2,.faq .section-head h2,#compliance-timeline h2 { color: #edf5ef; }
-  .section-head p { color: #b8c8bf; }
-  #services .tile,#about .about-points > div,#tools .tool-grid > div,.faq-list details { background: #182820; border-color: #30443a; }
-  #services .tile b,#tools .tool-grid h3,.faq-list summary { color: #edf5ef; }
-  #services .tile small,#tools .tool-grid p { color: #b8c8bf; }
-  #compliance-timeline,#locations { background: #14221c; }
-  #compliance-timeline .step,#locations .location-card { background: #182820; border-color: #30443a; }
-  #business .chips span { background: #182820; border-color: #30443a; color: #d9eeee; }
-  .proof-strip { background: #14221c; }
-  .proof-chip { background: #182820; color: #d9eeee; border-color: #30443a; }
-}
+
 
 
 /* Final visual-review fixes: keep process content visible and protect mobile controls. */
@@ -679,29 +663,7 @@ footer a { color: #e9d5a8; }
   #services .tile { min-height: 220px; padding-top: 140px; }
   #services .tile:before { height: 130px; }
 }
-@media (prefers-color-scheme: dark) {
-  body { background: #0b1725; color: #eaf1f4; }
-  .topbar { background: rgba(7,21,37,.97); border-color: #294253; }
-  .brand,.topbar nav a { color: #edf4f7; }
-  .brand small { color: #a9bdc8; }
-  .lang,.menu { background: #10283f; border-color: #345264; color: #eaf1f4; }
-  #services,#business,#tools,.faq { background: #0d1c2b; }
-  #services .tile,#business .chips a span,#tools .tool-grid > div,.faq-list details,
-  #about .about-points > div,#locations .location-card {
-    background-color: #14283a; border-color: #2b4658; color: #eaf1f4;
-  }
-  #services .tile b,#business .chips a span,#tools .tool-grid h3,.faq-list summary,
-  #about .about-points b { color: #eaf1f4; }
-  #services .tile small,#tools .tool-grid p,.faq-list p,#about p,#about .about-points span { color: #b2c4ce; }
-  #compliance-timeline,#locations,#about { background: #112337; }
-  #compliance-timeline .timeline-steps > .step { background: #172d40; border-color: #2b4658; }
-  #compliance-timeline .timeline-steps h3 { color: #eaf1f4; }
-  #compliance-timeline .timeline-steps p { color: #b2c4ce; }
-  .proof-strip { background: #102338; }
-  .proof-chip { background: #172d40; color: #d6e4e9; border-color: #2b4658; }
-  #locations .location-summary { background: #172d40; border-color: #2b4658; color: #b2c4ce; }
-  #locations .location-summary__number { color: #f0d9a8; }
-}
+
 @media (prefers-reduced-motion: reduce) {
   *,*:before,*:after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
@@ -722,9 +684,7 @@ footer a { color: #e9d5a8; }
   #business .chips > span { min-height: 58px; padding: 11px; font-size: 10px; }
   #business .chips > span:before { margin-right: 8px; }
 }
-@media (prefers-color-scheme:dark) {
-  #business .chips > span { background: #14283a; border-color: #2b4658; color: #eaf1f4; }
-}
+
 
 /* Signature direction: restore the intended midnight, teal and brass hero.
    The legacy quality layer contains light-hero !important rules; these final
@@ -1267,57 +1227,7 @@ body { background: var(--kvb-premium-paper); color: var(--kvb-premium-ink); }
 }
 
 /* Keep light-surface text readable even when the device uses dark appearance. */
-@media (prefers-color-scheme: dark) {
-  #business .section-head h2,
-  #business .chips a,
-  #business .chips a span,
-  #business .chips a span *,
-  #compliance-timeline .section-head h2,
-  #compliance-timeline .timeline-steps h3,
-  #compliance-timeline .timeline-steps p,
-  #services .section-head h2,
-  #services .section-head p,
-  #tools .section-head h2,
-  #tools .section-head p,
-  .faq .section-head h2,
-  .faq .section-head p,
-  #contact .contact-box label {
-    color: #203747 !important;
-    -webkit-text-fill-color: #203747 !important;
-    opacity: 1 !important;
-  }
 
-  #business .chips a span {
-    background: #fffdf8 !important;
-    border-color: #d8e1e5 !important;
-  }
-
-  #compliance-timeline .timeline-steps > .step {
-    background: #fffdf8 !important;
-    border-color: #e3dece !important;
-  }
-
-  #compliance-timeline .timeline-steps > .step > b {
-    color: #104638 !important;
-    -webkit-text-fill-color: #104638 !important;
-  }
-
-  #contact .contact-box {
-    background: #fffdf8 !important;
-  }
-
-  #contact .contact-box :is(input, select, textarea) {
-    color: #172b3d !important;
-    -webkit-text-fill-color: #172b3d !important;
-    background: #f8fafb !important;
-  }
-
-  footer .footer-brand p {
-    color: #d2e2dc !important;
-    -webkit-text-fill-color: #d2e2dc !important;
-    opacity: 1 !important;
-  }
-}
 
 
 /* Show complete service artwork: cover was cropping titles and top details. */
@@ -1335,15 +1245,7 @@ body #services #serviceTiles > .tile::before {
 
 
 /* Tamil industry chips are direct spans, not links. Keep their text readable in dark-mode browsers. */
-@media (prefers-color-scheme: dark) {
-  #business .chips > span {
-    color: #203747 !important;
-    -webkit-text-fill-color: #203747 !important;
-    opacity: 1 !important;
-    background: #fffdf8 !important;
-    border-color: #d8e1e5 !important;
-  }
-}
+
 
 
 /* KVB colour system — Stealth Black 60 / Titanium Grey 30 / Venom Green 10.
@@ -1479,24 +1381,7 @@ body { background-image: none; }
   box-shadow: 0 0 12px rgba(168,255,0,.35);
 }
 .floating-wa { box-shadow: 0 8px 24px rgba(0,0,0,.42); }
-@media (prefers-color-scheme: dark) {
-  body { background: var(--kvb-stealth); color: var(--kvb-titanium-soft); }
-  :where(.section-head h2, #about h2, .faq .section-head h2,
-         .service-page h1, .service-page h2, .tool-page h1, .legal h1,
-         .service-card h3, .tool-grid h3, .about-points b, .faq-list summary) {
-    color: var(--kvb-titanium-soft) !important;
-    -webkit-text-fill-color: var(--kvb-titanium-soft) !important;
-  }
-  :where(.section-head p, .service-page p, .service-page li, .tool-page p,
-         .tool-page li, .about-grid p, .service-card p, .step p,
-         .about-points span, .faq-list p) { color: var(--kvb-titanium-muted) !important; }
-  :where(.service-card, .tool-grid > div, .about-points > div, .faq-list details,
-         .step, .location-card, .panel, .calculator, .contact-box, .locations a) {
-    background: var(--kvb-stealth-raised) !important;
-    color: var(--kvb-titanium-soft) !important;
-    border-color: var(--kvb-titanium-line) !important;
-  }
-}
+
 
 
 /* Final palette enforcement — override legacy page-specific and high-specificity themes. */
