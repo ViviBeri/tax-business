@@ -20,6 +20,7 @@ on:
       - "homepage-redesign.css"
       - "site-quality-fix.css"
       - ".github/workflows/pr-browser-audit.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
