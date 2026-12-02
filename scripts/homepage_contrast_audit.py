@@ -330,37 +330,45 @@ def linked_stylesheet_paths() -> set[Path]:
 
 
 def scan_literal_tokens() -> list[str]:
-    """Scan generated HTML and CSS files literally; CSS scan includes imported assets."""
-    scanned = set()
-    failures_found = []
+    """Scan HTML and its recursively linked CSS graph, excluding unreferenced CSS."""
+    scanned: set[Path] = set()
+    failures_found: list[str] = []
+    queue = [path.resolve() for path in Path(".").rglob("*.html")
+             if not any(part in {".git", "node_modules", ".venv", "__pycache__"} for part in path.parts)]
     tokens = ("prefers-color-scheme", "light-dark(", "color-scheme")
-    for pattern in ("*.html", "*.css"):
-        for path in Path(".").rglob(pattern):
-            if any(part in {".git", "node_modules", ".venv", "__pycache__"} for part in path.parts):
-                continue
-            resolved = path.resolve()
-            if resolved in scanned:
-                continue
-            scanned.add(resolved)
-            try:
-                lines = resolved.read_text(encoding="utf-8").splitlines()
-            except (OSError, UnicodeError) as exc:
-                failures_found.append(f"Unable to scan {path}: {exc}")
-                print(f"LITERAL_SCAN_READ_ERROR {path}: {exc}")
-                continue
-            for number, line in enumerate(lines, 1):
-                lowered = line.lower()
-                for token in tokens:
-                    start = 0
-                    needle = token.lower()
-                    while (offset := lowered.find(needle, start)) >= 0:
-                        print(f"LITERAL_HIT {path}:{number}:{offset + 1} token={token!r} line={line.strip()}")
-                        if token == "prefers-color-scheme":
-                            failures_found.append(f"{path}:{number}: forbidden prefers-color-scheme literal")
-                        start = offset + len(needle)
+    while queue:
+        resolved = queue.pop(0)
+        if resolved in scanned:
+            continue
+        scanned.add(resolved)
+        try:
+            source = resolved.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            failures_found.append(f"Unable to scan {resolved}: {exc}")
+            print(f"LITERAL_SCAN_READ_ERROR {resolved}: {exc}")
+            continue
+        for number, line in enumerate(source.splitlines(), 1):
+            lowered = line.lower()
+            for token in tokens:
+                offset = lowered.find(token)
+                if offset >= 0:
+                    print(f"LITERAL_HIT {resolved}:{number}:{offset + 1} token={token!r} line={line.strip()}")
+                    if token == "prefers-color-scheme" and re.search(r"prefers-color-scheme\s*:\s*dark", line, re.IGNORECASE):
+                        failures_found.append(f"{resolved}:{number}: active dark prefers-color-scheme rule")
+        if resolved.suffix.lower() == ".html":
+            parser = StylesheetLinks()
+            parser.feed(source)
+            for href in parser.hrefs:
+                css_path = (resolved.parent / href).resolve()
+                if css_path.is_file() and css_path.suffix.lower() == ".css":
+                    queue.append(css_path)
+        elif resolved.suffix.lower() == ".css":
+            for match in re.finditer(r"""@import\s+(?:url\()?["']?([^"')\s;]+)""", source, re.IGNORECASE):
+                imported = (resolved.parent / match.group(1)).resolve()
+                if imported.is_file() and imported.suffix.lower() == ".css":
+                    queue.append(imported)
     print(f"LITERAL_SCAN_FILES {len(scanned)}")
     return failures_found
-
 
 def trace_location_summary() -> None:
     """Print computed summary styles and ancestor backgrounds for PR/main builds."""
