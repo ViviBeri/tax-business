@@ -100,3 +100,26 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     justify-content:center;
   }
 }
+
+
+/* Readability correction: keep the full business name intact in the header
+   and maintain WCAG AA text contrast on the translucent homepage stat cards. */
+@media (min-width: 1101px) {
+  .topbar .wrap.nav > .brand {
+    flex: 0 0 230px !important;
+    width: 230px !important;
+    min-width: 230px !important;
+  }
+}
+.topbar .wrap.nav > .brand > span {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+#why-kvb .glass-card .stat-counter {
+  color: #087a53 !important;
+}
+#why-kvb .glass-card h3,
+#why-kvb .glass-card p {
+  color: #172b3d !important;
+  opacity: 1 !important;
+}
