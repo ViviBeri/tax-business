@@ -520,6 +520,7 @@ for html_path in Path(".").rglob("*.html"):
     if scheme_tags != ["light"]:
         failures.append(f"{html_path}: expected exactly one color-scheme=light meta tag, found {scheme_tags!r}")
 new_violations: list[str] = []
+all_page_new_violations: list[dict] = []
 current_reports: list[dict] = []
 report_only_sweep: list[dict] = []
 blocking_axe_pages = {"english-home", "tamil-home"}
@@ -556,8 +557,16 @@ with sync_playwright() as playwright:
                 for selector in node["target"]
             }
             page_violations = [
-                {"rule": rule, "selector": selector}
-                for rule, selector in sorted(current_keys)
+                {"rule": rule, "selectors": list(selectors)}
+                for rule, selectors in sorted(current_keys)
+            ]
+            baseline_violations = [
+                {"rule": rule, "selectors": list(selectors)}
+                for rule, selectors in sorted(baseline_keys)
+            ]
+            page_delta = [
+                {"rule": rule, "selectors": list(selectors)}
+                for rule, selectors in sorted(find_new_axe_violations(baseline_keys, current_keys))
             ]
             page_incomplete = [
                 {"rule": item["id"], "selector": selector, "summary": node["summary"]}
@@ -566,13 +575,17 @@ with sync_playwright() as playwright:
                 for selector in node["target"]
             ]
             report_only_sweep.append({
-                "page": PAGE_NAME,
-                "route": route,
-                "scheme": scheme,
-                "axeContrastViolations": page_violations,
+                "page": PAGE_NAME, "route": route, "scheme": scheme,
+                "baselineAxeContrastViolations": baseline_violations,
+                "currentAxeContrastViolations": page_violations,
+                "newAxeContrastViolations": page_delta,
                 "axeIncompleteNodes": page_incomplete,
             })
-            if PAGE_NAME in blocking_axe_pages:
+            all_page_new_violations.extend(
+                {"page": PAGE_NAME, "route": route, "scheme": scheme, **item}
+                for item in page_delta
+            )
+            if PAGE_NAME in blocking_axe_pages or route.startswith("locations/"):
                 for key in sorted(find_new_axe_violations(baseline_keys, current_keys)):
                     new_violations.append(f"{PAGE_NAME}-{scheme}: new axe violation {key}")
 
@@ -603,7 +616,8 @@ summary = {
     "schemes": ["light", "dark"],
     "runs": len(current_reports),
     "failures": failures,
-    "newAxeViolationsOnBlockingHomepages": new_violations,
+    "newAxeViolationsOnBlockingPages": new_violations,
+    "allPageNewAxeViolations": all_page_new_violations,
     "axeViolationCount": sum(len(item["axeViolations"]) for item in current_reports),
     "axeIncompleteCount": sum(len(item["axeIncomplete"]) for item in current_reports),
     "reportOnlySweep": report_only_sweep,
@@ -622,10 +636,10 @@ for item in report_only_sweep:
     sweep_lines.append(f"- {item['page']} ({item['scheme']}): violations: {violations}; incomplete: {incomplete}")
 write_step_summary(
     "Report-only public-page contrast sweep",
-    "The following axe contrast findings are informational; only new violations on the English and Tamil homepages block this PR.\n\n" +
+    "All public pages are compared against main in light and dark mode. New violations on English/Tamil homepages and all locations pages block this PR.\n\n" +
     ("\n".join(sweep_lines) or "No public pages were audited.") +
     f"\n\nAxe incomplete nodes: {summary['axeIncompleteCount']} (reported separately; never counted as passes)."
 )
 if failures:
     raise SystemExit("FAIL: homepage contrast regression audit\n" + "\n".join(failures))
-print("PASS: focused targets meet absolute WCAG AA thresholds; no new homepage axe violations versus main. Public-page sweep is report-only.")
+print("PASS: focused targets meet absolute WCAG AA thresholds; no new axe violations on blocking homepage/location pages versus main.")
