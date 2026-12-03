@@ -548,15 +548,15 @@ with sync_playwright() as playwright:
             }
             page_violations = [
                 {"rule": rule, "selectors": [selector]}
-                for rule, selectors in sorted(current_keys)
+                for rule, selector in sorted(current_keys)
             ]
             baseline_violations = [
                 {"rule": rule, "selectors": [selector]}
-                for rule, selectors in sorted(baseline_keys)
+                for rule, selector in sorted(baseline_keys)
             ]
             page_delta = [
                 {"rule": rule, "selectors": [selector]}
-                for rule, selectors in sorted(find_new_axe_violations(baseline_keys, current_keys))
+                for rule, selector in sorted(find_new_axe_violations(baseline_keys, current_keys))
             ]
             page_incomplete = [
                 {"rule": item["id"], "selector": selector, "summary": node["summary"]}
