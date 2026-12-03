@@ -611,9 +611,22 @@ if new_violations:
     failures.extend(new_violations)
 sweep_lines = []
 for item in report_only_sweep:
-    violations = ", ".join(f"{node['rule']} {node['selector']}" for node in item["axeContrastViolations"]) or "none"
-    incomplete = ", ".join(f"{node['rule']} {node['selector']}" for node in item["axeIncompleteNodes"]) or "none"
-    sweep_lines.append(f"- {item['page']} ({item['scheme']}): violations: {violations}; incomplete: {incomplete}")
+    violations = ", ".join(
+        f"{node['rule']} {', '.join(node['selectors'])}"
+        for node in item["currentAxeContrastViolations"]
+    ) or "none"
+    new_violations_for_page = ", ".join(
+        f"{node['rule']} {', '.join(node['selectors'])}"
+        for node in item["newAxeContrastViolations"]
+    ) or "none"
+    incomplete = ", ".join(
+        f"{node['rule']} {node['selector']}"
+        for node in item["axeIncompleteNodes"]
+    ) or "none"
+    sweep_lines.append(
+        f"- {item['page']} ({item['scheme']}): current violations: {violations}; "
+        f"new vs main: {new_violations_for_page}; incomplete: {incomplete}"
+    )
 write_step_summary(
     "Report-only public-page contrast sweep",
     "All public pages are compared against main in light and dark mode. New violations on English/Tamil homepages and all locations pages block this PR.\n\n" +
