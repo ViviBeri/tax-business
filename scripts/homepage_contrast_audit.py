@@ -19,6 +19,14 @@ BASELINE_URL = os.environ.get("KVB_BASELINE_URL", "http://127.0.0.1:8001/").rstr
 AXE_PATH = Path("node_modules/axe-core/axe.min.js")
 AUDIT_STABILITY_CSS = "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }"
 REPO_ROOT = Path(__file__).resolve().parents[1]
+IGNORED_ASSET_PARTS = {".git", "node_modules", ".venv", "__pycache__"}
+LOCAL_CSS_FILES = {
+    Path(os.path.abspath(path))
+    for path in REPO_ROOT.rglob("*.css")
+    if not any(part in IGNORED_ASSET_PARTS for part in path.parts)
+    and not path.is_symlink()
+    and path.is_file()
+}
 OUT = Path("contrast-audit")
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -327,24 +335,14 @@ if not AXE_PATH.is_file():
 AXE_SOURCE = AXE_PATH.read_text(encoding="utf-8")
 
 def resolve_local_asset(base: Path, href: str) -> Path | None:
-    """Resolve local assets without probing paths outside the repository."""
+    """Return only a pre-indexed repository CSS asset for a local reference."""
     if not href or href.startswith(("https://", "http://", "//", "data:")):
         return None
 
     local_href = href.split("?", 1)[0].split("#", 1)[0]
     candidate = REPO_ROOT / local_href.lstrip("/") if local_href.startswith("/") else base / local_href
     candidate = Path(os.path.abspath(candidate))
-    try:
-        relative = candidate.relative_to(REPO_ROOT)
-    except ValueError:
-        return None
-
-    current = REPO_ROOT
-    for part in relative.parts:
-        current = current / part
-        if current.is_symlink():
-            return None
-    return candidate
+    return candidate if candidate in LOCAL_CSS_FILES else None
 
 
 class StylesheetLinks(HTMLParser):
@@ -368,7 +366,7 @@ def linked_stylesheet_paths() -> set[Path]:
         parser.feed(html_path.read_text(encoding="utf-8"))
         for href in parser.hrefs:
             candidate = resolve_local_asset(html_path.parent, href)
-            if candidate is not None and candidate.is_file() and candidate.suffix.lower() == ".css":
+            if candidate is not None:
                 linked.add(candidate.relative_to(REPO_ROOT))
     return linked
 
@@ -405,12 +403,12 @@ def scan_literal_tokens() -> list[str]:
             parser.feed(source)
             for href in parser.hrefs:
                 css_path = resolve_local_asset(resolved.parent, href)
-                if css_path is not None and css_path.is_file() and css_path.suffix.lower() == ".css":
+                if css_path is not None:
                     queue.append(css_path)
         elif resolved.suffix.lower() == ".css":
             for match in re.finditer(r"""@import\s+(?:url\()?["']?([^"')\s;]+)""", source, re.IGNORECASE):
                 imported = resolve_local_asset(resolved.parent, match.group(1))
-                if imported is not None and imported.is_file() and imported.suffix.lower() == ".css":
+                if imported is not None:
                     queue.append(imported)
     print(f"LITERAL_SCAN_FILES {len(scanned)}")
     return failures_found
