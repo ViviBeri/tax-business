@@ -404,68 +404,48 @@ def scan_literal_tokens() -> list[str]:
     return failures_found
 
 def trace_location_summary() -> None:
-    """Print computed summary styles and ancestor backgrounds for PR/main builds."""
-    route = os.environ.get("KVB_TRACE_ROUTE", "locations/gst-registration-chidambaram.html")
+    """Capture summary colours for all location pages, builds and schemes."""
+    routes = sorted(path.relative_to(Path(".")).as_posix() for path in Path("locations").rglob("*.html"))
     targets = (("PR", os.environ.get("KVB_AUDIT_URL", "http://127.0.0.1:8000/")),
                ("MAIN", os.environ.get("KVB_BASELINE_URL", "http://127.0.0.1:8001/")))
+    records = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            for build, base_url in targets:
-                for scheme in ("light", "dark"):
-                    context = browser.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width": 390, "height": 844})
-                    page = context.new_page()
-                    try:
-                        url = urljoin(base_url.rstrip("/") + "/", route)
-                        response = page.goto(url, wait_until="domcontentloaded", timeout=60000)
-                        if response is None or response.status >= 400:
-                            print(f"TRACE_ERROR build={build} scheme={scheme} url={url} status={response.status if response else 'no response'}")
-                            continue
-                        page.add_style_tag(content=AUDIT_STABILITY_CSS)
-                        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-                        root_scheme = page.locator(":root").evaluate("el => getComputedStyle(el).colorScheme")
-                        loaded_stylesheets = page.evaluate("() => Array.from(document.styleSheets).map(sheet => sheet.href)")
-                        summary = page.locator("details > summary").first
-                        if summary.count() == 0:
-                            print(f"TRACE_ERROR build={build} scheme={scheme}: no details summary")
-                            continue
-                        values = summary.evaluate("""el => {
-                          const s = getComputedStyle(el), chain = [];
-                          for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-                            const c = getComputedStyle(n);
-                            chain.push({tag:n.tagName.toLowerCase(),id:n.id,className:typeof n.className === 'string' ? n.className : '',backgroundColor:c.backgroundColor,backgroundImage:c.backgroundImage,opacity:c.opacity});
-                          }
-                          return {color:s.color,backgroundColor:s.backgroundColor,backgroundImage:s.backgroundImage,chain};
-                        }""")
-                        print(f"TRACE build={build} scheme={scheme} url={page.url} root_colorScheme={root_scheme} reducedMotion=reduce stylesheets={json.dumps(loaded_stylesheets)}")
-                        print(f"TRACE_SUMMARY build={build} scheme={scheme} color={values['color']} backgroundColor={values['backgroundColor']} backgroundImage={values['backgroundImage']}")
-                        print(f"TRACE_ANCESTOR_CHAIN build={build} scheme={scheme} {json.dumps(values['chain'], ensure_ascii=False)}")
-                        cdp = context.new_cdp_session(page)
-                        cdp.send("DOM.enable")
-                        cdp.send("CSS.enable")
-                        root = cdp.send("DOM.getDocument")["root"]["nodeId"]
-                        node = cdp.send("DOM.querySelector", {"nodeId":root,"selector":"details > summary"})
-                        if not node.get("nodeId"):
-                            print(f"TRACE_RULE_ERROR build={build} scheme={scheme}: summary node unavailable")
-                            continue
-                        matched = cdp.send("CSS.getMatchedStylesForNode", {"nodeId":node["nodeId"]})
-                        for prop in ("color", "background-color"):
-                            candidates = []
-                            for match in matched.get("matchedCSSRules", []):
-                                rule = match.get("rule", {})
-                                style = rule.get("style", {})
-                                line = (style.get("range") or rule.get("range") or {}).get("startLine")
-                                for declaration in style.get("cssProperties", []):
-                                    if declaration.get("name") == prop and declaration.get("value") and not declaration.get("disabled"):
-                                        candidates.append({"selector":rule.get("selectorList",{}).get("text"),"value":declaration.get("value"),"important":declaration.get("important",False),"source":rule.get("origin"),"line":line + 1 if isinstance(line,int) else None,"styleSheetId":rule.get("styleSheetId")})
-                            print(f"TRACE_RULE_CANDIDATES build={build} scheme={scheme} property={prop} {json.dumps(candidates,ensure_ascii=False)}")
-                    except Exception as exc:
-                        print(f"TRACE_ERROR build={build} scheme={scheme}: {type(exc).__name__}: {exc}")
-                    finally:
-                        context.close()
+            for route in routes:
+                for build, base_url in targets:
+                    for scheme in ("light", "dark"):
+                        context = browser.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width":390,"height":844})
+                        page = context.new_page()
+                        try:
+                            url = urljoin(base_url.rstrip("/") + "/", route)
+                            response = page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                            if response is None or response.status >= 400:
+                                record = {"route":route,"build":build,"scheme":scheme,"error":str(response.status if response else "no response")}
+                                records.append(record)
+                                print("TRACE_ERROR " + json.dumps(record, ensure_ascii=False))
+                                continue
+                            page.add_style_tag(content=AUDIT_STABILITY_CSS)
+                            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                            root_scheme = page.locator(":root").evaluate("el => getComputedStyle(el).colorScheme")
+                            values = page.locator("details > summary").evaluate_all("""els => els.map((el,index) => {
+                              const s=getComputedStyle(el), p=el.parentElement, ps=p?getComputedStyle(p):null;
+                              return {index:index+1,text:(el.innerText||el.textContent||"").trim().replace(/\\s+/g," ").slice(0,120),
+                                color:s.color,backgroundColor:s.backgroundColor,backgroundImage:s.backgroundImage,
+                                parentBackgroundColor:ps?ps.backgroundColor:null};
+                            })""")
+                            record = {"route":route,"build":build,"scheme":scheme,"rootColorScheme":root_scheme,"summaries":values}
+                            records.append(record)
+                            print("TRACE_LOCATION " + json.dumps(record, ensure_ascii=False))
+                        except Exception as exc:
+                            record = {"route":route,"build":build,"scheme":scheme,"error":str(exc)}
+                            records.append(record)
+                            print("TRACE_ERROR " + json.dumps(record, ensure_ascii=False))
+                        finally:
+                            context.close()
         finally:
             browser.close()
-
+    (OUT / "location-summary-colours.json").write_text(json.dumps({"routes":routes,"records":records},ensure_ascii=False,indent=2) + "\\n", encoding="utf-8")
 
 def write_step_summary(heading: str, body: str) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
