@@ -445,7 +445,7 @@ def trace_location_summary() -> None:
                             context.close()
         finally:
             browser.close()
-    (OUT / "location-summary-colours.json").write_text(json.dumps({"routes":routes,"records":records},ensure_ascii=False,indent=2) + "\\n", encoding="utf-8")
+    (OUT / "location-summary-colours.json").write_text(json.dumps({"routes":routes,"records":records},ensure_ascii=False,indent=2) + "\n", encoding="utf-8")
 
 def write_step_summary(heading: str, body: str) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
