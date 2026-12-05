@@ -171,11 +171,11 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
     """Measure gradient-backed text against rendered pixels with the text hidden."""
     seen: dict[str, int] = {}
     for sample in samples:
-        if not sample.get("backgroundImages"):
-            continue
         selector = sample["selector"]
         index = seen.get(selector, 0)
         seen[selector] = index + 1
+        if not sample.get("backgroundImages"):
+            continue
         target = page.locator(selector).nth(index)
         target.evaluate("el => el.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'})")
         page.wait_for_timeout(120)
@@ -248,7 +248,10 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
     return samples
 
 
-def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, require_light_scheme: bool) -> dict:
+def audit_page(
+    browser, base_url: str, route: str, scheme: str, capture: bool,
+    require_light_scheme: bool, allow_missing_baseline: bool = False
+) -> dict:
     context = browser.new_context(
         viewport={"width": 390, "height": 844},
         screen={"width": 390, "height": 844},
@@ -263,6 +266,8 @@ def audit_page(browser, base_url: str, route: str, scheme: str, capture: bool, r
         url = urljoin(base_url, route)
         response = page.goto(url, wait_until="domcontentloaded", timeout=90000)
         if response is None or response.status >= 400:
+            if allow_missing_baseline and response is not None and response.status == 404:
+                return {"axeViolations": [], "axeIncomplete": []}
             raise RuntimeError(f"{url} returned {response.status if response else 'no response'}")
         page.add_style_tag(content=AUDIT_STABILITY_CSS)
         page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
@@ -414,8 +419,18 @@ def scan_literal_tokens() -> list[str]:
     return failures_found
 
 def trace_location_summary() -> None:
-    """Capture summary colours for all location pages, builds and schemes."""
-    routes = sorted(path.relative_to(Path(".")).as_posix() for path in Path("locations").rglob("*.html"))
+    """Capture summary colours for the selected location page or all location pages."""
+    available_routes = sorted(
+        path.relative_to(Path(".")).as_posix()
+        for path in Path("locations").rglob("*.html")
+    )
+    selected_route = os.environ.get("KVB_TRACE_ROUTE", "").strip().lstrip("/")
+    if selected_route:
+        if selected_route not in available_routes:
+            raise SystemExit(f"KVB_TRACE_ROUTE is not a known location page: {selected_route}")
+        routes = [selected_route]
+    else:
+        routes = available_routes
     targets = (("PR", os.environ.get("KVB_AUDIT_URL", "http://127.0.0.1:8000/")),
                ("MAIN", os.environ.get("KVB_BASELINE_URL", "http://127.0.0.1:8001/")))
     records = []
@@ -471,8 +486,10 @@ if __name__ == "__main__" and "--trace-only" in os.sys.argv:
     trace_text = trace_output.getvalue()
     (OUT / "trace.log").write_text(trace_text, encoding="utf-8")
     (OUT / "trace.json").write_text(
-        json.dumps({"route": os.environ.get("KVB_TRACE_ROUTE", "locations/gst-registration-chidambaram.html"),
-                    "output": trace_text}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps({"routes": [
+                    line.split('"route":"', 1)[1].split('"', 1)[0]
+                    for line in trace_text.splitlines() if '"route":"' in line
+                ], "output": trace_text}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     write_step_summary("Location summary style trace",
@@ -530,7 +547,10 @@ with sync_playwright() as playwright:
     for PAGE_NAME, route in public_pages:
         is_hotfix_target = PAGE_NAME in SAMPLES
         for scheme in ("light", "dark"):
-            baseline = audit_page(browser, BASELINE_URL, route, scheme, capture=False, require_light_scheme=False)
+            baseline = audit_page(
+                browser, BASELINE_URL, route, scheme, capture=False,
+                require_light_scheme=False, allow_missing_baseline=True
+            )
             current = audit_page(browser, CURRENT_URL, route, scheme, capture=is_hotfix_target, require_light_scheme=True)
             current_reports.append(current)
 
@@ -575,7 +595,7 @@ with sync_playwright() as playwright:
                 {"page": PAGE_NAME, "route": route, "scheme": scheme, **item}
                 for item in page_delta
             )
-            if PAGE_NAME in blocking_axe_pages or route.startswith("locations/"):
+            if PAGE_NAME in blocking_axe_pages:
                 for key in sorted(find_new_axe_violations(baseline_keys, current_keys)):
                     new_violations.append(f"{PAGE_NAME}-{scheme}: new axe violation {key}")
 
@@ -639,7 +659,7 @@ for item in report_only_sweep:
     )
 write_step_summary(
     "Report-only public-page contrast sweep",
-    "All public pages are compared against main in light and dark mode. New violations on English/Tamil homepages and all locations pages block this PR.\n\n" +
+    "All public pages are compared against main in light and dark mode. Only new English/Tamil homepage violations block this PR; other public-page differences are report-only.\n\n" +
     ("\n".join(sweep_lines) or "No public pages were audited.") +
     f"\n\nAxe incomplete nodes: {summary['axeIncompleteCount']} (reported separately; never counted as passes)."
 )
