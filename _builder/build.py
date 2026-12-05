@@ -570,8 +570,12 @@ def L(s):
 
 def normalize_color_scheme_metadata():
     """Set one explicit light color-scheme meta tag on every HTML page/template."""
+    site_owned_exclusions = {
+        ".git", ".venv", "node_modules", "__pycache__",
+        "contrast-audit", "browser-audit", "playwright-report",
+    }
     for root, dirs, files in os.walk(O):
-        dirs[:] = [directory for directory in dirs if directory != ".git"]
+        dirs[:] = [directory for directory in dirs if directory not in site_owned_exclusions]
         for filename in files:
             if not filename.lower().endswith(".html"):
                 continue
