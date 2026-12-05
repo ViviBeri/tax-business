@@ -491,10 +491,8 @@ if __name__ == "__main__" and "--trace-only" in os.sys.argv:
     trace_text = trace_output.getvalue()
     (OUT / "trace.log").write_text(trace_text, encoding="utf-8")
     (OUT / "trace.json").write_text(
-        json.dumps({"routes": [
-                    line.split('"route":"', 1)[1].split('"', 1)[0]
-                    for line in trace_text.splitlines() if '"route":"' in line
-                ], "output": trace_text}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps({"routes": re.findall(r'"route":\\s*"([^"]+)"', trace_text),
+                    "output": trace_text}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     write_step_summary("Location summary style trace",
