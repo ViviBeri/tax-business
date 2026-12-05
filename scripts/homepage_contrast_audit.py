@@ -275,7 +275,12 @@ def audit_page(
 
         for selector in SAMPLES.get(PAGE_NAME, ()):
             locator = page.locator(selector)
-            for index in range(locator.count()):
+            match_count = locator.count()
+            if match_count == 0:
+                raise RuntimeError(
+                    f"{PAGE_NAME}-{scheme}: required contrast selector has no matches: {selector}"
+                )
+            for index in range(match_count):
                 locator.nth(index).scroll_into_view_if_needed(timeout=15000)
                 page.wait_for_timeout(550)
 
@@ -665,4 +670,4 @@ write_step_summary(
 )
 if failures:
     raise SystemExit("FAIL: homepage contrast regression audit\n" + "\n".join(failures))
-print("PASS: focused targets meet absolute WCAG AA thresholds; no new axe violations on blocking homepage/location pages versus main.")
+print("PASS: focused targets meet absolute WCAG AA thresholds; no new axe violations on blocking homepage pages versus main.")
