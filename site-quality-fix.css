@@ -3,7 +3,7 @@
    layout, readable contrast, and consistent controls across English/Tamil pages.
 */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --site-ink: #172b3d;
   --site-body: #40536a;
   --site-muted: #637786;
