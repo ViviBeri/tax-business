@@ -124,7 +124,7 @@ selector => {
       backgroundImages,
       effectiveOpacity: Number(effectiveOpacity.toFixed(4)),
       ancestorOpacity: chain.map(({tag,className,opacity}) => ({tag,className,opacity})),
-      estimatedContrast: ratio === null || backgroundImages.length ? null : Number(ratio.toFixed(2)),
+      estimatedContrast: ratio === null || backgroundImages.length || effectiveOpacity < 0.9999 ? null : Number(ratio.toFixed(2)),
       contrastEstimateNote: backgroundImages.length ? "Not calculated: ancestor has a background image/gradient; inspect rendered screenshot." : "DOM ancestor colour compositing estimate",
       requiredContrast: large ? 3 : 4.5
     };
@@ -149,12 +149,31 @@ def verify_axe_regression_guard() -> None:
 verify_axe_regression_guard()
 print("PASS: axe regression guard self-test")
 
-def _rgb_from_css(value: str) -> tuple[int, int, int]:
-    match = re.search(r"rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)", value)
+def _rgba_from_css(value: str) -> tuple[int, int, int, float]:
+    match = re.search(
+        r"rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?%?))?",
+        value,
+    )
     if not match:
         raise ValueError(f"Unsupported computed text colour: {value!r}")
-    return tuple(max(0, min(255, round(float(channel)))) for channel in match.groups())
+    channels = tuple(max(0, min(255, round(float(channel)))) for channel in match.groups()[:3])
+    alpha_value = match.group(4)
+    alpha = 1.0 if alpha_value is None else (
+        float(alpha_value[:-1]) / 100 if alpha_value.endswith("%") else float(alpha_value)
+    )
+    return (*channels, max(0.0, min(1.0, alpha)))
 
+
+def _composite_foreground(
+    foreground: tuple[int, int, int, float],
+    background: tuple[int, int, int],
+    opacity: float,
+) -> tuple[int, int, int]:
+    alpha = foreground[3] * max(0.0, min(1.0, opacity))
+    return tuple(
+        round(foreground[index] * alpha + background[index] * (1 - alpha))
+        for index in range(3)
+    )
 
 def _relative_luminance(rgb: tuple[int, int, int]) -> float:
     channels = [channel / 255 for channel in rgb]
@@ -174,7 +193,9 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         selector = sample["selector"]
         index = seen.get(selector, 0)
         seen[selector] = index + 1
-        if not sample.get("backgroundImages"):
+        foreground_alpha = _rgba_from_css(sample["color"])[3]
+        effective_opacity = float(sample.get("effectiveOpacity", 1.0))
+        if not sample.get("backgroundImages") and foreground_alpha >= 0.9999 and effective_opacity >= 0.9999:
             continue
         target = page.locator(selector).nth(index)
         target.evaluate("el => el.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'})")
@@ -201,7 +222,7 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
         if not line_rects:
             sample["pixelSampling"] = {"status":"inconclusive","reason":"No rendered text line rectangles"}
             continue
-        foreground = _rgb_from_css(sample["color"])
+        foreground_rgba = _rgba_from_css(sample["color"])
         target.evaluate("el => el.setAttribute('data-kvb-contrast-pixel-target', 'true')")
         page.add_style_tag(content='[data-kvb-contrast-pixel-target], [data-kvb-contrast-pixel-target] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }')
         try:
@@ -230,6 +251,7 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
                     if x < 0 or y < 0 or x >= image.width or y >= image.height:
                         continue
                     background = image.getpixel((x, y))
+                    foreground = _composite_foreground(foreground_rgba, background, effective_opacity)
                     ratio = _contrast_ratio(foreground, background)
                     ratios.append(ratio)
                     points.append({"x":x,"y":y,"backgroundRgb":list(background),"contrast":round(ratio,2)})
@@ -241,7 +263,9 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
             "method":"viewport screenshot after centering text lines; clipped lines excluded; text transparent; up to 15 background samples per line",
             "viewport":viewport,
             "lineRects":line_rects,
-            "foregroundRgb":list(foreground),
+            "foregroundRgb":list(foreground_rgba[:3]),
+            "foregroundAlpha":foreground_rgba[3],
+            "effectiveOpacity":effective_opacity,
             "worstContrast":sample["estimatedContrast"],
             "lineSamples":line_evidence,
         }
@@ -491,7 +515,7 @@ if __name__ == "__main__" and "--trace-only" in os.sys.argv:
     trace_text = trace_output.getvalue()
     (OUT / "trace.log").write_text(trace_text, encoding="utf-8")
     (OUT / "trace.json").write_text(
-        json.dumps({"routes": re.findall(r'"route":\\s*"([^"]+)"', trace_text),
+        json.dumps({"routes": re.findall(r'"route":\s*"([^"]+)"', trace_text),
                     "output": trace_text}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
