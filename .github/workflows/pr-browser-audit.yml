@@ -47,10 +47,10 @@ jobs:
           python -m pip install --only-binary=:all: "playwright==1.65.0" "greenlet==3.5.6" "Pillow==12.3.0"
           python -m playwright install --with-deps chromium
           npm install --ignore-scripts --no-save --package-lock=false axe-core@4.10.3
-      - name: Build main baseline
+      - name: Build PR base baseline
         run: |
-          git fetch --no-tags origin main
-          git worktree add /tmp/kvb-main origin/main
+          git fetch --no-tags origin "${{ github.event.pull_request.base.sha }}"
+          git worktree add /tmp/kvb-main FETCH_HEAD
           python3 /tmp/kvb-main/_builder/build.py
       - name: Start current and baseline sites
         run: |
