@@ -142,7 +142,7 @@ jobs:
           echo "Artifact file count: $(find _site -type f | wc -l)"
 
       - name: Upload the guarded Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
