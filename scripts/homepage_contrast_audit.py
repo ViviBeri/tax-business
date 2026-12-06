@@ -213,6 +213,9 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
     """Measure gradient-backed text against rendered pixels with the text hidden."""
     seen: dict[str, int] = {}
     for sample in samples:
+        selector = sample["selector"]
+        index = seen.get(selector, 0)
+        seen[selector] = index + 1
         if _requires_group_opacity_measurement(sample):
             sample["estimatedContrast"] = None
             sample["contrastEstimateNote"] = (
@@ -224,9 +227,6 @@ def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
                 "reason": "Ancestor opacity requires group-aware compositing.",
             }
             continue
-        selector = sample["selector"]
-        index = seen.get(selector, 0)
-        seen[selector] = index + 1
         foreground_alpha = _rgba_from_css(sample["color"])[3]
         effective_opacity = float(sample.get("effectiveOpacity", 1.0))
         if not sample.get("backgroundImages") and foreground_alpha >= 0.9999 and effective_opacity >= 0.9999:
