@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """KVB ENTERPRISES site generator. Usage: python3 _builder/build.py
 Edit _builder/prices.json (e.g. {"gst": "999"}) then rebuild. Empty price = "Get a quote"."""
-import os, sys, glob, html, json, datetime, urllib.parse as U
+import os, sys, glob, html, json, datetime, re, urllib.parse as U
 
 B = os.path.dirname(os.path.abspath(__file__))
 O = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(B)
@@ -123,12 +123,12 @@ def head(r, title, desc, path, ld="", alts=None):
     u = f"{S}/{path}"
     alt = "".join(f'<link rel="alternate" hreflang="{h}" href="{S}/{q}">' for h, q in (alts or []))
     locale = "ta_IN" if LANG == "ta" else "en_IN"
-    return (f'<!doctype html><html lang="{LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">'
+    return (f'<!doctype html><html lang="{LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">'
             f'<title>{E(title)}</title><meta name="description" content="{E(desc)}"><meta name="theme-color" content="#f5f8f6">'
             f'<link rel="canonical" href="{u}"><meta property="og:type" content="website"><meta property="og:site_name" content="KVB ENTERPRISES">'
             f'<meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{u}">'
             f'<meta property="og:image" content="{S}/assets/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="{locale}"><meta name="twitter:card" content="summary_large_image">{alt}<link rel="icon" type="image/png" href="{r}assets/logo.png">'
-            f'<link rel="stylesheet" href="{r}style.css"><link rel="stylesheet" href="{r}theme.css?v=header-balance-2"><link rel="stylesheet" href="{r}design-system.css"><link rel="stylesheet" href="{r}homepage-redesign.css?v=25"><link rel="stylesheet" href="{r}styles/glass.css?v=mobile-timeline-flow-20261111"><link rel="stylesheet" href="{r}styles/astryx-foundations.css?v=2"><link rel="stylesheet" href="{r}styles/kvb-editorial-v2.css?v=1"><link rel="stylesheet" href="{r}site-quality-fix.css?v=5"><link rel="stylesheet" href="{r}styles/taste-direction.css?v=2"><link rel="stylesheet" href="{r}styles/kvb-claret.css?v=1"><script async src="https://www.googletagmanager.com/gtag/js?id={GA}"></script>'
+            f'<link rel="stylesheet" href="{r}style.css"><link rel="stylesheet" href="{r}theme.css?v=header-balance-2"><link rel="stylesheet" href="{r}design-system.css"><link rel="stylesheet" href="{r}homepage-redesign.css?v=25"><link rel="stylesheet" href="{r}styles/glass.css?v=mobile-timeline-flow-20261111-2"><link rel="stylesheet" href="{r}styles/astryx-foundations.css?v=3"><link rel="stylesheet" href="{r}styles/kvb-editorial-v2.css?v=3"><link rel="stylesheet" href="{r}site-quality-fix.css?v=6"><link rel="stylesheet" href="{r}styles/taste-direction.css?v=3"><link rel="stylesheet" href="{r}styles/kvb-claret.css?v=2"><script async src="https://www.googletagmanager.com/gtag/js?id={GA}"></script>'
             f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','{GA}');</script>{ld}</head><body><noscript class=\"noscript-notice\">{T('span', 'JavaScript is disabled. All service information and contact links remain available.', 'JavaScript முடக்கப்பட்டுள்ளது. அனைத்து சேவைத் தகவல்களும் தொடர்பு இணைப்புகளும் கிடைக்கும்.')}</noscript>")
 
 def header(r, alt=None, lang_fallback=None):
@@ -568,6 +568,39 @@ def L(s):
         return m.get(s, s)
     return s
 
+def normalize_color_scheme_metadata():
+    """Set one explicit light color-scheme meta tag on every HTML page/template."""
+    site_owned_exclusions = {
+        ".git", ".venv", "node_modules", "__pycache__",
+        "contrast-audit", "browser-audit", "playwright-report",
+    }
+    for root, dirs, files in os.walk(O):
+        dirs[:] = [directory for directory in dirs if directory not in site_owned_exclusions]
+        for filename in files:
+            if not filename.lower().endswith(".html"):
+                continue
+            path = os.path.join(root, filename)
+            with open(path, encoding="utf-8") as source_file:
+                source = source_file.read()
+            source = re.sub(
+                r'<meta\s+name="color-scheme"[^>]*>',
+                "",
+                source,
+                flags=re.IGNORECASE,
+            )
+            source, count = re.subn(
+                r'(<meta\s+name="viewport"[^>]*>)',
+                r'\1<meta name="color-scheme" content="light">',
+                source,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+            if count != 1:
+                raise SystemExit(f"Viewport metadata missing; cannot set color scheme: {path}")
+            with open(path, "w", encoding="utf-8", newline="") as output_file:
+                output_file.write(source)
+
+
 def main():
     """Generate every page and both sitemap files into the output directory."""
     global LANG
@@ -588,6 +621,7 @@ def main():
     # Sitemap
     w("sitemap.xml", sitemap())
     w("sitemap.txt", "\n".join(f"{S}/{u}" for u, _ in sitemap_urls()) + "\n")
+    normalize_color_scheme_metadata()
 
 if __name__ == "__main__":
     main()

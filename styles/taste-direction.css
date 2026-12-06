@@ -1,6 +1,7 @@
 /* KVB editorial service-system pass — inspired by Taste Skill and Astryx.
    Keep the existing static builder, brand assets and semantic HTML. */
 :root {
+  color-scheme: light;
   --kvb-forest: #123f35;
   --kvb-forest-deep: #0b2d28;
   --kvb-leaf: #2f765b;
@@ -154,22 +155,6 @@ footer { background: #09251f; }
   html { scroll-behavior: auto; }
   .service-card, .tool-grid > div, .about-points > div, .hero .btn { transition: none; }
   .service-card:hover, .tool-grid > div:hover, .about-points > div:hover, .hero .btn:hover { transform: none; }
-}
-@media (prefers-color-scheme: dark) {
-  :root { --kvb-paper:#101a17; --kvb-ink:#edf5ef; --kvb-muted:#b8c8bf; --kvb-line:#30443a; }
-  body, .section { background: var(--kvb-paper); color: var(--kvb-ink); }
-  .topbar { background: rgba(13,29,24,.97); border-color: var(--kvb-line); }
-  .brand, .topbar nav a { color: #edf5ef; }
-  .section.alt, .proof, .proof-strip { background: #14221c; }
-  .section-head h2, #services .section-head h2, #how .section-head h2,
-  #business .section-head h2, #about h2, #locations .section-head h2,
-  #tools .section-head h2, .faq .section-head h2 { color: #edf5ef; }
-  .service-card, .tool-grid > div, .about-points > div, .faq-list details,
-  .location-card, .contact-box { background: #182820; color: #edf5ef; border-color: var(--kvb-line); }
-  .service-card h3, .tool-grid h3, .about-points b, .faq-list summary { color: #edf5ef; }
-  .service-card p, .tool-grid p, .about-points span, .faq-list p { color: #b8c8bf; }
-  .chips span { background: #1d3a2d; border-color: #345943; color: #e4f3e8; }
-  .contact-box input, .contact-box select, .contact-box textarea { background: #101a17; color: #edf5ef; border-color: #40574a; }
 }
 
 /* Scroll-Craft: restrained reading progress and one-time section reveals. */
