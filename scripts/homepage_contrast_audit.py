@@ -108,6 +108,7 @@ selector => {
       if (item.backgroundImage !== "none") backgroundImages.push({tag:item.tag,className:item.className,backgroundImage:item.backgroundImage});
     }
     const effectiveOpacity = chain.reduce((value, item) => value * item.opacity, 1);
+    const hasTranslucentAncestor = chain.some(item => item.opacity < 0.9999);
     const renderedForeground = foreground ? composite(foreground, background, effectiveOpacity) : null;
     const fontSize = Number.parseFloat(style.fontSize);
     const fontWeight = Number.parseInt(style.fontWeight, 10) || 400;
@@ -123,9 +124,14 @@ selector => {
       backgroundSource,
       backgroundImages,
       effectiveOpacity: Number(effectiveOpacity.toFixed(4)),
+      hasTranslucentAncestor,
       ancestorOpacity: chain.map(({tag,className,opacity}) => ({tag,className,opacity})),
-      estimatedContrast: ratio === null || backgroundImages.length || effectiveOpacity < 0.9999 ? null : Number(ratio.toFixed(2)),
-      contrastEstimateNote: backgroundImages.length ? "Not calculated: ancestor has a background image/gradient; inspect rendered screenshot." : "DOM ancestor colour compositing estimate",
+      estimatedContrast: ratio === null || backgroundImages.length || hasTranslucentAncestor ? null : Number(ratio.toFixed(2)),
+      contrastEstimateNote: hasTranslucentAncestor
+        ? "Not calculated: ancestor opacity applies to the rendered descendant group; refusing a non-group-aware estimate."
+        : backgroundImages.length
+          ? "Not calculated: ancestor has a background image/gradient; inspect rendered screenshot."
+          : "DOM ancestor colour compositing estimate",
       requiredContrast: large ? 3 : 4.5
     };
   });
@@ -186,10 +192,38 @@ def _contrast_ratio(foreground: tuple[int, int, int], background: tuple[int, int
     return (max(first, second) + 0.05) / (min(first, second) + 0.05)
 
 
+def _requires_group_opacity_measurement(sample: dict) -> bool:
+    """Identify samples that cannot use the non-group-aware opacity estimate."""
+    return bool(sample.get("hasTranslucentAncestor")) or float(sample.get("effectiveOpacity", 1.0)) < 0.9999
+
+
+def verify_ancestor_opacity_guard() -> None:
+    """Keep translucent descendant groups from receiving optimistic contrast scores."""
+    if _requires_group_opacity_measurement({"effectiveOpacity": 1.0}):
+        raise AssertionError("opaque samples must retain the existing contrast path")
+    if not _requires_group_opacity_measurement({"effectiveOpacity": 0.5, "hasTranslucentAncestor": True}):
+        raise AssertionError("translucent ancestor groups must use the fail-closed path")
+
+
+verify_ancestor_opacity_guard()
+print("PASS: ancestor-opacity guard self-test")
+
+
 def apply_rendered_pixel_fallback(page, samples: list[dict]) -> list[dict]:
     """Measure gradient-backed text against rendered pixels with the text hidden."""
     seen: dict[str, int] = {}
     for sample in samples:
+        if _requires_group_opacity_measurement(sample):
+            sample["estimatedContrast"] = None
+            sample["contrastEstimateNote"] = (
+                "Not calculated: ancestor opacity requires group-aware compositing; "
+                "the audit fails closed rather than accepting an optimistic estimate."
+            )
+            sample["pixelSampling"] = {
+                "status": "inconclusive",
+                "reason": "Ancestor opacity requires group-aware compositing.",
+            }
+            continue
         selector = sample["selector"]
         index = seen.get(selector, 0)
         seen[selector] = index + 1
